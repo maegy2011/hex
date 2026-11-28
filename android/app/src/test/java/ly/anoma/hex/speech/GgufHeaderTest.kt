@@ -19,7 +19,7 @@ class GgufHeaderTest {
         if (magic) u32(0x46554747) else u32(0x12345678)
         u32(version.toLong())
         u64(tensorTypes.size.toLong()) // tensor_count
-        val keyCount = 2 + (if (languages.isEmpty()) 0 else 1) + unknownKeys.size
+        val keyCount = 1 + (if (languages.isEmpty()) 0 else 1) + unknownKeys.size
         u64(keyCount.toLong())
         fun key(name: String, type: Int, value: () -> Unit) { str(name); u32(type.toLong()); value() }
         key("general.architecture", 8) { str(architecture) }
