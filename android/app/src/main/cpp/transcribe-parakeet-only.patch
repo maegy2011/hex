@@ -1,8 +1,6 @@
-diff --git a/src/transcribe-arch.cpp b/src/transcribe-arch.cpp
-index 0218539..e542457 100644
---- a/src/transcribe-arch.cpp
-+++ b/src/transcribe-arch.cpp
-@@ -103,12 +103,9 @@ const Arch * find_arch(const char * name) {
+--- a/src/transcribe-arch.cpp	2026-11-28 15:15:46.135685461 +0200
++++ b/src/transcribe-arch.cpp	2026-11-28 15:15:46.155685105 +0200
+@@ -103,12 +103,11 @@
          return nullptr;
      }
  
@@ -15,7 +13,7 @@ index 0218539..e542457 100644
 -        &sensevoice::arch,       &funasr_nano::arch, &gigaam::arch,     &granite::arch,      &granite_nar::arch,
 -        &medasr::arch,           &moss::arch,        &sortformer::arch, &granite5_ctc::arch, &ecapa_tdnn::arch,
 -        &silero_vad::arch,
--        &parakeet::arch,         &qwen3_asr::arch,
 +        &parakeet::arch,         &qwen3_asr::arch,
      };
      constexpr size_t k_n = sizeof(k_archs) / sizeof(k_archs[0]);
+ 
