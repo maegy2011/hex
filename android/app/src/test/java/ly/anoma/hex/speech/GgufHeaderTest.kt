@@ -10,7 +10,8 @@ class GgufHeaderTest {
     /** Writes a little-endian GGUF header with [architecture], [languages] and [tensorTypes] to a temp file. */
     private fun gguf(architecture: String, languages: List<String> = emptyList(),
                      tensorTypes: List<Int> = emptyList(), version: Int = 3, magic: Boolean = true,
-                     unknownKeys: List<Pair<String, Int>> = emptyList()): File {
+                     unknownKeys: List<Pair<String, Int>> = emptyList(),
+                     stringKeys: List<Pair<String, String>> = emptyList()): File {
         val out = ByteArrayOutputStream()
         fun u8(v: Int) = out.write(v)
         fun u32(v: Long) = (0..3).forEach { out.write(((v shr (8 * it)) and 0xFF).toInt()) }
@@ -19,7 +20,7 @@ class GgufHeaderTest {
         if (magic) u32(0x46554747) else u32(0x12345678)
         u32(version.toLong())
         u64(tensorTypes.size.toLong()) // tensor_count
-        val keyCount = 1 + (if (languages.isEmpty()) 0 else 1) + unknownKeys.size
+        val keyCount = 1 + (if (languages.isEmpty()) 0 else 1) + unknownKeys.size + stringKeys.size
         u64(keyCount.toLong())
         fun key(name: String, type: Int, value: () -> Unit) { str(name); u32(type.toLong()); value() }
         key("general.architecture", 8) { str(architecture) }
@@ -28,6 +29,7 @@ class GgufHeaderTest {
             u64(languages.size.toLong())
             languages.forEach { str(it) }
         }
+        stringKeys.forEach { (name, value) -> key(name, 8) { str(value) } }
         unknownKeys.forEach { (name, type) -> key(name, type) { /* value bytes that match the size of `type` are unparsed */
             when (type) { 4, 5, 6 -> u32(0) ; 0, 1, 7 -> u8(0) ; 10, 11, 12 -> u64(0)} } }
         // Tensor table (empty of content, but names/dims/type/offset each).
@@ -75,5 +77,29 @@ class GgufHeaderTest {
     @Test fun refusesAFamilyHexCantRun() {
         val check = GgufHeader.check(gguf("llama"))
         assertTrue(check is GgufHeaderCheck.Refused)
+        assertTrue("unexpected reason $check", (check as GgufHeaderCheck.Refused)
+            .reason.contains("can't run in Hex yet"))
+    }
+
+    @Test fun explainsTheLlamaCppQwen3VlPackaging() {
+        // ggml-org's official Qwen3-ASR GGUFs: a decoder-only qwen3vl file plus a separate mmproj.
+        val check = GgufHeader.check(gguf("qwen3vl"))
+        assertTrue("expected Refused but got $check", check is GgufHeaderCheck.Refused)
+        val reason = (check as GgufHeaderCheck.Refused).reason
+        assertTrue("unexpected reason \"$reason\"", reason.contains("qwen3vl") && reason.contains("qwen3_asr"))
+    }
+
+    @Test fun explainsAnAudioCppBundle() {
+        // QwenCleo-ASR-GGUF and friends: the whole model under "audiocpp", family in a separate key.
+        val check = GgufHeader.check(gguf("audiocpp", stringKeys = listOf("audiocpp.model_spec.family" to "qwen3_asr")))
+        assertTrue("expected Refused but got $check", check is GgufHeaderCheck.Refused)
+        val reason = (check as GgufHeaderCheck.Refused).reason
+        assertTrue("unexpected reason \"$reason\"", reason.contains("qwen3_asr") && reason.contains("audio.cpp"))
+    }
+
+    @Test fun explainsAnAudioCppBundleWithoutAFamily() {
+        val check = GgufHeader.check(gguf("audiocpp"))
+        assertTrue(check is GgufHeaderCheck.Refused)
+        assertTrue("unexpected reason $check", (check as GgufHeaderCheck.Refused).reason.contains("audio.cpp"))
     }
 }

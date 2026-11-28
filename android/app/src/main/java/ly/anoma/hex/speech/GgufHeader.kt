@@ -65,12 +65,15 @@ private class Reader(private val input: InputStream) {
         var architecture: String? = null
         var name: String? = null
         var languages: List<String>? = null
+        // audio.cpp bundles the whole model in one GGUF under "audiocpp"; the model family is a separate key.
+        var bundleFamily: String? = null
         repeat(keys.toInt()) {
             val key = readString() ?: throw IllegalArgumentException("its header is malformed")
             val type = readInt() ?: throw IllegalArgumentException("its header is malformed")
             when (key) {
                 "general.architecture" -> architecture = readString()
                 "general.name" -> name = readString()
+                "audiocpp.model_spec.family" -> bundleFamily = readString()
                 "general.languages" -> {
                     if (type != 9) throw IllegalArgumentException("general.languages isn't an array")
                     languages = readStringArray()
@@ -79,8 +82,18 @@ private class Reader(private val input: InputStream) {
             }
         }
         if (architecture == null) throw IllegalArgumentException("it isn't a dictation model")
-        if (architecture !in GgufHeader.FAMILIES)
-            throw IllegalArgumentException("$architecture models can't run in Hex yet (it takes qwen3_asr or parakeet)")
+        // Known Qwen3-ASR packagings that aren't the single-file qwen3_asr GGUF transcribe.cpp reads: refuse them with
+        // what they are and what Hex needs, instead of the generic "can't run yet" (the model itself is one Hex runs).
+        when (architecture) {
+            "qwen3vl" -> throw IllegalArgumentException(
+                "this is a Qwen3-ASR model in llama.cpp's qwen3vl format (the audio encoder is a separate mmproj file); " +
+                    "Hex needs a single-file qwen3_asr GGUF of it")
+            "audiocpp" -> throw IllegalArgumentException(
+                if (bundleFamily == null) "this model is packaged for the audio.cpp app; Hex takes qwen3_asr or parakeet GGUFs"
+                else "this is a $bundleFamily model packaged for the audio.cpp app; Hex needs a qwen3_asr GGUF of it")
+            else -> if (architecture !in GgufHeader.FAMILIES)
+                throw IllegalArgumentException("$architecture models can't run in Hex yet (it takes qwen3_asr or parakeet)")
+        }
 
         val tensorTypes = LinkedHashSet<Int>()
         repeat(tensors.toInt()) {

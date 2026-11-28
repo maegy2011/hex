@@ -94,7 +94,7 @@ internal object CustomModels {
                 is GgufHeaderCheck.Ok -> check.header
                 is GgufHeaderCheck.Refused -> return Imported.Refused(check.reason)
             }
-            if (!header.isAsr || header.family !in setOf("qwen3_asr", "parakeet"))
+            if (!header.isAsr || header.family !in GgufHeader.FAMILIES)
                 return Imported.Refused("that file isn't a dictation model Hex can run")
             if (!header.tensorTypesSupported())
                 return Imported.Refused("its weights use tensor types Hex can't run on this phone")
