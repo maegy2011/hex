@@ -306,7 +306,23 @@ class HexKeyboard : InputMethodService() {
         viewing = true; watchClipboard()
     }
 
-    /** The field's type as Hex last started in it: an app can change it in place (restarting the same box). */
+    /** The space bar's slide (Workstream C): cycle the pinned layout to the next one with keys of its own and
+     * rebuild the keyboard, so the shown keys and the next dictation follow it at once. No-op while a dictation
+     * is recording (the same guard a recolor uses) so a swipe never disrupts one; returns whether it switched,
+     * which tells the gesture not to also type its space. */
+    fun switchLayout(): Boolean {
+        if (capture.phase != SpeechPhase.Idle) return false
+        val layouts = Spoken.entries.toList()
+        val index = layouts.indexOf(feedback.layout)
+        feedback.layout = layouts[(index + 1).mod(layouts.size)]
+        val old = view ?: return true
+        old.cancelGestures(); old.reset()
+        setInputView(inputView())
+        if (!isInputViewShown) return true
+        engine.configureTyping(keepWord = true); view?.status(capture.phase, idleHint())
+        viewing = true; watchClipboard()
+        return true
+    }
     private var fieldType = 0 to 0
     private var typeChanged = false
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {

@@ -11,7 +11,7 @@ internal enum class Style { Polished, Casual, Notes, Verbatim }
  * [DictationLanguage]; a language can be dictated without a layout of its own, and a layout can have keys
  * without a typing model of its own yet ([hasModel] false): Русский's ЙЦУКЕН types its letters as tapped. */
 internal enum class Spoken(val code: String, val label: String, val hasModel: Boolean = true) {
-    English("en", "English"), Spanish("es", "Español"), German("de", "Deutsch"), Norwegian("no", "Norsk"),
+    English("en", "English"), Spanish("es", "Español"), German("de", "Deutsch"), Norwegian("no", "Norsk"), Arabic("ar", "العربية", hasModel = false),
     French("fr", "Français"), Italian("it", "Italiano"), Portuguese("pt", "Português"),
     Russian("ru", "Русский", hasModel = false);
 
@@ -34,6 +34,9 @@ internal enum class DictationLanguage(val code: String, val label: String, val l
     // One entry for Brazil and Portugal: Whisper has a single "pt", and Hex has no regional rules. Its typing
     // model is Brazil's, with Portugal's spellings among its real words (benchmark/typing/README.md).
     Portuguese("pt", "Português", Spoken.Portuguese),
+    // Arabic has its own keys (العربية) but no typing model yet, so its letters type as tapped (as
+    // Russian's ЙЦУКЕН does); dictation needs an on-device qwen3_asr model, not Whisper's weak "ar".
+    Arabic("ar", "العربية", Spoken.Arabic),
     // Polish has no layout of its own yet: its letters are held on the English keys. Russian has its ЙЦУКЕН
     // keys but no typing model yet, so its letters type as tapped.
     Polish("pl", "Polski", null), Russian("ru", "Русский", Spoken.Russian);

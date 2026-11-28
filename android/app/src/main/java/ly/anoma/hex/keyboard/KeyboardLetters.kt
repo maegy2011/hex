@@ -16,6 +16,10 @@ internal object KeyboardLetters {
         "fr" to listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"),
         "it" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
         "pt" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
+        // Arabic (العربية), three rows of ten as Gboard draws it. The letters order the string left to
+        // right as stored; Android shapes each run RTL in its keycaps. Full RTL mirroring of the row's key
+        // placement (ض at the right edge) is a device-verification item.
+        "ar" to listOf("ضصثقفغعهخحج", "شسيبالتنمك", "طدذزوظةىرء"),
         // ЙЦУКЕН, as iPhone Hex and Gboard draw it: 11, 11 and 9 letters, so shift and delete are one
         // letter wide. ё is held on е and ъ on ь.
         "ru" to listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),

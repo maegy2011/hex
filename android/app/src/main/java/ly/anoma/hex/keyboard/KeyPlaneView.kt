@@ -133,6 +133,9 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var repeated = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val spaceGesture = SpaceGesture(KeyboardMetrics.CURSOR_START * density, KeyboardMetrics.CURSOR_STEP * density, slop.toFloat())
+    // A slide past [CURSOR_START] once moved the cursor; now (Workstream C) a slide cycles the layout
+    // (English → العربية → …), once per gesture. The long press still opens the language menu.
+    private var spaceSwitched = false
     private var cursorSlide: CursorSlide? = null
     private var spacePoint: KeyPoint? = null
     // The page the keys show; a change of shift alone relabels them in place, so a held shift key
@@ -234,14 +237,16 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                         v.isPressed = false; cursorSlide = null
                         if (typing) v.performClick()
                     }
-                    v.isPressed = true; cursorSlide = null; spaceGesture.down(e.x, e.y, e.eventTime)
+                    v.isPressed = true; cursorSlide = null; spaceSwitched = false
+                    spaceGesture.down(e.x, e.y, e.eventTime)
                     spacePoint = KeyPoint((v.left + e.x).toDouble(), (bottom.top - rows.top + e.y).toDouble())
                     postDelayed(switchLanguage, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> if (v.isPressed) {
-                    val characters = spaceGesture.move(e.x, e.y, e.eventTime)
+                    spaceGesture.move(e.x, e.y, e.eventTime)
                     if (!spaceGesture.still) removeCallbacks(switchLanguage)
-                    if (characters != null) (cursorSlide ?: ime.engine.cursorSlide().also { cursorSlide = it }).moveTo(characters)
+                    // A deliberate horizontal slide switches the layout once, instead of moving the cursor.
+                    if (spaceGesture.sliding && !spaceSwitched) { spaceSwitched = true; host.switchLayout() }
                 }
                 MotionEvent.ACTION_UP -> if (roll.up(v)) {
                     removeCallbacks(switchLanguage); val pressed = v.isPressed; v.isPressed = false

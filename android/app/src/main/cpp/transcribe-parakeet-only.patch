@@ -6,14 +6,16 @@ index 0218539..e542457 100644
          return nullptr;
      }
  
-+    // Hex for Android: only Parakeet, so the linker drops every other family's code.
++    // Hex for Android: only Parakeet and Qwen3-ASR, so the linker drops the other families'
++    // code. Parakeet is Labs › Faster English dictation; Qwen3-ASR is on-device Arabic
++    // dictation (an imported GGUF, e.g. qwencleo-asr-*). Either may be the loaded session.
      static const Arch * const k_archs[] = {
 -        &parakeet::arch,         &cohere::arch,      &canary::arch,     &qwen3_asr::arch,    &voxtral::arch,
 -        &voxtral_realtime::arch, &canary_qwen::arch, &whisper::arch,    &moonshine::arch,    &moonshine_streaming::arch,
 -        &sensevoice::arch,       &funasr_nano::arch, &gigaam::arch,     &granite::arch,      &granite_nar::arch,
 -        &medasr::arch,           &moss::arch,        &sortformer::arch, &granite5_ctc::arch, &ecapa_tdnn::arch,
 -        &silero_vad::arch,
-+        &parakeet::arch,
+-        &parakeet::arch,         &qwen3_asr::arch,
++        &parakeet::arch,         &qwen3_asr::arch,
      };
      constexpr size_t k_n = sizeof(k_archs) / sizeof(k_archs[0]);
- 

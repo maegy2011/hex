@@ -99,6 +99,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard) : Li
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
     }
     fun openLanguageMenu() { openMenu(); menu.language() }
+    /** The space bar's slide cycles the layout (KeyPlaneView calls it): the keyboard rebuilds here. */
+    fun switchLayout() = ime.switchLayout()
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard() { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct = true) }
     fun openAccents(accents: List<String>, from: View) {

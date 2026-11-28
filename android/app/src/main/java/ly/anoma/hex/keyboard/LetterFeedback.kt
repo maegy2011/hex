@@ -146,6 +146,15 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                 }
                 // ЙЦУКЕН's two letters without keys of their own, held as on iPhone Hex.
                 "ru" -> when (lower) { 'е' -> "её"; 'ь' -> "ьъ"; else -> null }
+                // Arabic letters' alternate forms, held as Gboard offers them: the hamza and alef forms,
+                // و/ؤ, ي/ى/ئ, ة/ه, ك/گ and the standalone hamza's own forms. Arabic diacritics are handled
+                // on the phone's full Arabic keyboard; Hex's holds keep the common letter forms.
+                "ar" -> when (lower) {
+                    'ا' -> "اأإآٱ"; 'أ' -> "أإآا"; 'إ' -> "إأآا"; 'آ' -> "آأإا"
+                    'و' -> "وؤۆۏ"; 'ي' -> "يىئ"; 'ى' -> "ىي"; 'ئ' -> "ئيى"
+                    'ه' -> "هة"; 'ة' -> "ةه"; 'ك' -> "كگ"; 'ء' -> "ءأإآ"
+                    else -> null
+                }
                 else -> accents[lower]
             }
             return raw.orEmpty().map { (if (c.isUpperCase()) (if (it == 'ß') 'ẞ' else it.uppercaseChar()) else it).toString() }
