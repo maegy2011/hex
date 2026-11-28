@@ -9,9 +9,11 @@ import java.io.File
 class GgufHeaderTest {
     /** Writes a little-endian GGUF header with [architecture], [languages] and [tensorTypes] to a temp file. */
     private fun gguf(architecture: String, languages: List<String> = emptyList(),
-                     tensorTypes: List<Int> = emptyList(), version: Int = 3, magic: Boolean = true,
+                     tensorTypes: List<Int> = emptyList(), tensorDims: List<List<Long>> = emptyList(),
+                     version: Int = 3, magic: Boolean = true,
                      unknownKeys: List<Pair<String, Int>> = emptyList(),
-                     stringKeys: List<Pair<String, String>> = emptyList()): File {
+                     stringKeys: List<Pair<String, String>> = emptyList(),
+                     byteArrayKeys: List<Pair<String, Int>> = emptyList()): File {
         val out = ByteArrayOutputStream()
         fun u8(v: Int) = out.write(v)
         fun u32(v: Long) = (0..3).forEach { out.write(((v shr (8 * it)) and 0xFF).toInt()) }
@@ -20,7 +22,7 @@ class GgufHeaderTest {
         if (magic) u32(0x46554747) else u32(0x12345678)
         u32(version.toLong())
         u64(tensorTypes.size.toLong()) // tensor_count
-        val keyCount = 1 + (if (languages.isEmpty()) 0 else 1) + unknownKeys.size + stringKeys.size
+        val keyCount = 1 + (if (languages.isEmpty()) 0 else 1) + unknownKeys.size + stringKeys.size + byteArrayKeys.size
         u64(keyCount.toLong())
         fun key(name: String, type: Int, value: () -> Unit) { str(name); u32(type.toLong()); value() }
         key("general.architecture", 8) { str(architecture) }
@@ -30,12 +32,18 @@ class GgufHeaderTest {
             languages.forEach { str(it) }
         }
         stringKeys.forEach { (name, value) -> key(name, 8) { str(value) } }
+        byteArrayKeys.forEach { (name, size) -> key(name, 9) {
+            u32(0) // element type: uint8, as in audiocpp.embedded_files.data
+            u64(size.toLong())
+            repeat(size) { u8(0) }
+        } }
         unknownKeys.forEach { (name, type) -> key(name, type) { /* value bytes that match the size of `type` are unparsed */
             when (type) { 4, 5, 6 -> u32(0) ; 0, 1, 7 -> u8(0) ; 10, 11, 12 -> u64(0)} } }
-        // Tensor table (empty of content, but names/dims/type/offset each).
-        tensorTypes.forEach { type ->
-            str("tensor_$type"); u32(1) // n_dims
-            u32(0) // dim[0]
+        // Tensor table: n_dims and ggml_type are u32, but every dimension is int64 in GGUF.
+        tensorTypes.forEachIndexed { index, type ->
+            val dims = tensorDims.getOrNull(index) ?: listOf(0L)
+            str("tensor_${type}_$index"); u32(dims.size.toLong())
+            dims.forEach { u64(it) }
             u32(type.toLong()) // ggml_type
             u64(0) // offset
         }
@@ -125,5 +133,26 @@ class GgufHeaderTest {
         // ggml's Q2_K / Q3_K aren't in transcribe.cpp's linear allowlist.
         val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(10))) as GgufHeaderCheck.Ok).header
         assertEquals(false, header.tensorTypesSupported())
+    }
+
+    @Test fun readsInt64TensorDimensions() {
+        // Real GGUFs store each dimension as 8 bytes. Reading them as 4 bytes desynchronised the table and produced
+        // "its tensor table is malformed" on every file with more than one tensor.
+        val file = gguf("qwen3_asr", tensorTypes = listOf(1, 12, 8),
+            tensorDims = listOf(listOf(1024L, 256L), listOf(7L, 3L, 2L, 1L), listOf(151936L, 2048L)))
+        val check = GgufHeader.check(file)
+        assertTrue("expected Ok but got $check", check is GgufHeaderCheck.Ok)
+        val header = (check as GgufHeaderCheck.Ok).header
+        assertEquals(setOf(1, 12, 8), header.tensorTypes)
+        assertEquals(file.length(), header.dataEnd)
+    }
+
+    @Test fun skipsEmbeddedByteArrayMetadata() {
+        // audio.cpp bundles keep tokenizer bytes in one uint8 array before the tensor table.
+        val file = gguf("audiocpp", stringKeys = listOf("audiocpp.model_spec.family" to "qwen3_asr"),
+            byteArrayKeys = listOf("audiocpp.embedded_files.data" to 4096), tensorTypes = listOf(30))
+        val check = GgufHeader.check(file)
+        assertTrue("expected Ok but got $check", check is GgufHeaderCheck.Ok)
+        assertEquals((check as GgufHeaderCheck.Ok).header.dataEnd, file.length())
     }
 }

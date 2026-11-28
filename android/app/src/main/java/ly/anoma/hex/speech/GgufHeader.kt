@@ -115,7 +115,9 @@ private class Reader(private val input: InputStream) {
             readString() ?: throw IllegalArgumentException("its tensor table is malformed")
             val dims = readInt() ?: throw IllegalArgumentException("its tensor table is malformed")
             if (dims < 0 || dims > 8) throw IllegalArgumentException("its tensor table is malformed")
-            repeat(dims) { readInt() ?: throw IllegalArgumentException("its tensor table is malformed") }
+            // GGUF tensor dims are int64 (8 bytes), unlike n_dims and ggml_type which are uint32. Reading these as
+            // 4-byte ints shifted the whole table after the first tensor and failed on real files.
+            repeat(dims) { readLong() ?: throw IllegalArgumentException("its tensor table is malformed") }
             val type = readInt() ?: throw IllegalArgumentException("its tensor table is malformed")
             tensorTypes += type
             readLong() ?: throw IllegalArgumentException("its tensor table is malformed") // offset
@@ -142,20 +144,42 @@ private class Reader(private val input: InputStream) {
             2, 3 -> skipBytes(2)
             4, 5, 6 -> skipBytes(4)
             8 -> readString() ?: throw IllegalArgumentException("its header is malformed")
-            9 -> { // array: element type + count + elements
-                val etype = readInt() ?: throw IllegalArgumentException("its header is malformed")
-                val count = readLong() ?: throw IllegalArgumentException("its header is malformed")
-                if (count > MAX_ARRAY) throw IllegalArgumentException("its header is too large")
-                repeat(count.toInt()) { skip(etype) }
-            }
+            9 -> skipArray()
             10, 11, 12 -> skipBytes(8)
             else -> throw IllegalArgumentException("its header is malformed")
         }
     }
 
-    private fun skipBytes(n: Int) {
-        val b = ByteArray(n)
-        if (!readFully(b)) throw IllegalArgumentException("its header is malformed")
+    /** Skips an array header and its elements. Fixed-width elements are skipped in one pass: audio.cpp bundles embed
+     *  megabytes of tokenizer bytes as one uint8 array, and visiting them one at a time would stall the import. */
+    private fun skipArray() {
+        val etype = readInt() ?: throw IllegalArgumentException("its header is malformed")
+        val count = readLong() ?: throw IllegalArgumentException("its header is malformed")
+        if (count > MAX_ARRAY) throw IllegalArgumentException("its header is too large")
+        when (etype) {
+            0, 1, 7 -> skipBytes(count)
+            2, 3 -> skipBytes(count * 2)
+            4, 5, 6 -> skipBytes(count * 4)
+            10, 11, 12 -> skipBytes(count * 8)
+            8 -> repeat(count.toInt()) { readString() ?: throw IllegalArgumentException("its header is malformed") }
+            9 -> repeat(count.toInt()) { skipArray() }
+            else -> throw IllegalArgumentException("its header is malformed")
+        }
+    }
+
+    private fun skipBytes(n: Long) {
+        val buffer = ByteArray(64 * 1024)
+        var left = n
+        while (left > 0) {
+            val want = left.coerceAtMost(buffer.size.toLong()).toInt()
+            var off = 0
+            while (off < want) {
+                val got = input.read(buffer, off, want - off)
+                if (got < 0) throw IllegalArgumentException("its header is malformed")
+                off += got
+            }
+            left -= want
+        }
         consumed += n
     }
 
