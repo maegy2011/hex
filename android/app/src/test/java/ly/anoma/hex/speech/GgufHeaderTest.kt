@@ -45,8 +45,8 @@ class GgufHeaderTest {
     @Test fun acceptsAQwen3AsrHeader() {
         val file = gguf("qwen3_asr", languages = listOf("ar", "en"))
         val check = GgufHeader.check(file)
-        assertTrue("expected Ok but got $check", check is GgufHeader.Check.Ok)
-        val header = (check as GgufHeader.Check.Ok).header
+        assertTrue("expected Ok but got $check", check is GgufHeaderCheck.Ok)
+        val header = (check as GgufHeaderCheck.Ok).header
         assertEquals("qwen3_asr", header.family)
         assertEquals(listOf("ar", "en"), header.languages)
         assertTrue(header.tensorTypesSupported())
@@ -55,25 +55,25 @@ class GgufHeaderTest {
 
     @Test fun acceptsQ8_0AndRefusesKQuant() {
         assertTrue(GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(8))).let {
-            (it as GgufHeader.Check.Ok).header.tensorTypesSupported()
+            (it as GgufHeaderCheck.Ok).header.tensorTypesSupported()
         })
-        val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(12))) as GgufHeader.Check.Ok).header
+        val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(12))) as GgufHeaderCheck.Ok).header
         assertEquals(setOf(12), header.tensorTypes)
         assertEquals(false, header.tensorTypesSupported())
     }
 
     @Test fun refusesWrongVersion() {
         val check = GgufHeader.check(gguf("qwen3_asr", version = 5))
-        assertTrue(check is GgufHeader.Check.Refused)
+        assertTrue(check is GgufHeaderCheck.Refused)
     }
 
     @Test fun refusesWrongMagic() {
         val check = GgufHeader.check(gguf("qwen3_asr", magic = false))
-        assertTrue(check is GgufHeader.Check.Refused)
+        assertTrue(check is GgufHeaderCheck.Refused)
     }
 
     @Test fun refusesAFamilyHexCantRun() {
         val check = GgufHeader.check(gguf("llama"))
-        assertTrue(check is GgufHeader.Check.Refused)
+        assertTrue(check is GgufHeaderCheck.Refused)
     }
 }

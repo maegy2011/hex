@@ -7,7 +7,7 @@ import java.io.InputStream
 /** Reads a GGUF file's header (metadata and tensor table) without loading any weights, so an imported speech
  *  model is checked before transcribe.cpp ever sees it. Every count and length is bounded: the file comes from the
  *  person's storage and may be anything. Ported (in spirit) from the desktop app's src/transcription/gguf_header.rs. */
-internal class GgufHeader private constructor(
+internal class GgufHeader(
     val version: Int,
     val architecture: String,
     val name: String?,
@@ -31,23 +31,23 @@ internal class GgufHeader private constructor(
         /** The dictation-model architectures Android's transcribe.cpp build keeps. */
         val FAMILIES = setOf("qwen3_asr", "parakeet")
 
-        /** The outcome of checking a file's header. */
-        sealed interface Check {
-            data class Ok(val header: GgufHeader) : Check
-            /** [reason] is a human-readable reason the file can't be imported. */
-            data class Refused(val reason: String) : Check
-        }
-
         /** Reads and checks the header of [file]. Returns Ok only when the file is a GGUF v2/v3 dictation model Hex
          *  can run; otherwise Refused with a reason a person can read. Never loads weights. */
-        fun check(file: File): Check = runCatching {
+        fun check(file: File): GgufHeaderCheck = runCatching {
             BufferedInputStream(file.inputStream()).use { input ->
                 val header = Reader(input).readHeader()
                 // The tensors must fit in the file: a truncated one is refused before anything loads.
-                if (header.dataEnd > file.length()) Check.Refused("the file is cut short") else Check.Ok(header)
+                if (header.dataEnd > file.length()) GgufHeaderCheck.Refused("the file is cut short") else GgufHeaderCheck.Ok(header)
             }
-        }.getOrElse { e -> Check.Refused(e.message ?: "it isn't a GGUF file") }
+        }.getOrElse { e -> GgufHeaderCheck.Refused(e.message ?: "it isn't a GGUF file") }
     }
+}
+
+/** The outcome of checking a file's header. */
+internal sealed interface GgufHeaderCheck {
+    data class Ok(val header: GgufHeader) : GgufHeaderCheck
+    /** [reason] is a human-readable reason the file can't be imported. */
+    data class Refused(val reason: String) : GgufHeaderCheck
 }
 
 /** Reads one GGUF header, bounded. */
@@ -109,9 +109,9 @@ private class Reader(private val input: InputStream) {
     /** Skips one GGUF metadata value of [type], recursing through arrays. */
     private fun skip(type: Int) {
         when (type) {
-            0, 1, 7 -> skip(1)
-            2, 3 -> skip(2)
-            4, 5, 6 -> skip(4)
+            0, 1, 7 -> skipBytes(1)
+            2, 3 -> skipBytes(2)
+            4, 5, 6 -> skipBytes(4)
             8 -> readString() ?: throw IllegalArgumentException("its header is malformed")
             9 -> { // array: element type + count + elements
                 val etype = readInt() ?: throw IllegalArgumentException("its header is malformed")
@@ -119,12 +119,12 @@ private class Reader(private val input: InputStream) {
                 if (count > MAX_ARRAY) throw IllegalArgumentException("its header is too large")
                 repeat(count.toInt()) { skip(etype) }
             }
-            10, 11, 12 -> skip(8)
+            10, 11, 12 -> skipBytes(8)
             else -> throw IllegalArgumentException("its header is malformed")
         }
     }
 
-    private fun skip(n: Int) {
+    private fun skipBytes(n: Int) {
         val b = ByteArray(n)
         if (!readFully(b)) throw IllegalArgumentException("its header is malformed")
         consumed += n

@@ -2,7 +2,6 @@ package ly.anoma.hex.speech
 
 import android.content.Context
 import android.net.Uri
-import ly.anoma.hex.speech.GgufHeader.Check
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -65,7 +64,7 @@ internal object CustomModels {
      *  ignored; the full SHA-256 check that guards its use happens in [verifiedHomeModel]. */
     private fun fromFile(file: File): ImportedModel? {
         if (!file.isFile) return null
-        val header = (GgufHeader.check(file) as? Check.Ok)?.header ?: return null
+        val header = (GgufHeader.check(file) as? GgufHeaderCheck.Ok)?.header ?: return null
         if (!header.isAsr || !header.tensorTypesSupported()) return null
         val id = file.name.substringBeforeLast(".")
         return ImportedModel(id, file, header.name ?: id, header.family, header.languages,
@@ -92,8 +91,8 @@ internal object CustomModels {
             if (part.length() == 0L) return Imported.Refused("that file is empty")
             val hex = digest.digest().joinToString("") { "%02x".format(it) }
             val header = when (val check = GgufHeader.check(part)) {
-                is Check.Ok -> check.header
-                is Check.Refused -> return Imported.Refused(check.reason)
+                is GgufHeaderCheck.Ok -> check.header
+                is GgufHeaderCheck.Refused -> return Imported.Refused(check.reason)
             }
             if (!header.isAsr || header.family !in setOf("qwen3_asr", "parakeet"))
                 return Imported.Refused("that file isn't a dictation model Hex can run")
@@ -112,11 +111,11 @@ internal object CustomModels {
                 // exists (a race), which the exists() check above already handled, so nothing else is done.
                 if (!final.exists()) { part.delete(); return Imported.Refused("that file couldn't be imported") }
             }
-            Imported.Ok(ImportedModel(id, final, header.name ?: hex.take(12), header.family, header.languages,
+            return Imported.Ok(ImportedModel(id, final, header.name ?: hex.take(12), header.family, header.languages,
                 ((final.length() + 500_000) / 1_000_000).toInt()))
         } catch (e: Exception) {
             part.delete()
-            Imported.Refused("that file couldn't be imported")
+            return Imported.Refused("that file couldn't be imported")
         }
     }
 
@@ -137,7 +136,7 @@ internal object CustomModels {
         if (!file.isFile) return null
         val key = Triple(id, file, file.length() to file.lastModified())
         if (verifiedKey == key) return file
-        val ok = (sha256(file)?.startsWith(id) == true) && (GgufHeader.check(file) as? Check.Ok)?.header
+        val ok = (sha256(file)?.startsWith(id) == true) && (GgufHeader.check(file) as? GgufHeaderCheck.Ok)?.header
             ?.let { it.isAsr && it.tensorTypesSupported() } == true
         if (ok) verifiedKey = key
         return if (ok) file else null
