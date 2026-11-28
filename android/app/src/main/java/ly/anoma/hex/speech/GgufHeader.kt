@@ -17,19 +17,30 @@ internal class GgufHeader(
     val tensorTypes: Set<Int>,
     /** Where the tensor data ends: the file must be at least this long. */
     val dataEnd: Long,
+    /** The family an audio.cpp bundle declares in its own spec key, when this file is such a bundle. */
+    val bundleFamily: String? = null,
 ) {
-    /** Whether a dictation (ASR) model family Hex Android can run. */
-    val family get() = architecture
-    val isAsr get() = architecture == "qwen3_asr" || architecture == "parakeet" || architecture == "whisper"
+    /** The dictation family Hex's native engine knows. Qwen3-ASR is also published in two other packagings: an
+     *  audio.cpp bundle ("audiocpp", family in a spec key) and llama.cpp's qwen3vl decoder + mmproj pair. Both are
+     *  the same qwen3_asr family to a person picking a model, so they're routed as one. */
+    val family get() = when {
+        architecture == "audiocpp" && bundleFamily != null -> bundleFamily
+        architecture == "qwen3vl" -> "qwen3_asr"
+        else -> architecture
+    }
+    val isAsr get() = family in ASR_FAMILIES
 
     /** Whether the weights use only the tensor types Android's ARM build runs on the CPU. */
     fun tensorTypesSupported() = tensorTypes.all { it in SUPPORTED }
 
     companion object {
-        /** The ggml tensor types Hex Android runs on the CPU. */
-        val SUPPORTED: Set<Int> = setOf(0 /*F32*/, 1 /*F16*/, 8 /*Q8_0*/)
+        /** The ggml tensor types Hex Android runs on the CPU. BF16 is included because the Qwen3-ASR GGUFs in the
+         *  wild (audio.cpp bundles) store their encoder weights that way; ggml converts it on the ARM CPU. */
+        val SUPPORTED: Set<Int> = setOf(0 /*F32*/, 1 /*F16*/, 8 /*Q8_0*/, 30 /*BF16*/)
         /** The dictation-model architectures Android's transcribe.cpp build keeps. */
         val FAMILIES = setOf("qwen3_asr", "parakeet")
+        /** Families that are dictation models from a person's point of view. */
+        val ASR_FAMILIES = FAMILIES + "whisper"
 
         /** Reads and checks the header of [file]. Returns Ok only when the file is a GGUF v2/v3 dictation model Hex
          *  can run; otherwise Refused with a reason a person can read. Never loads weights. */
@@ -82,15 +93,14 @@ private class Reader(private val input: InputStream) {
             }
         }
         if (architecture == null) throw IllegalArgumentException("it isn't a dictation model")
-        // Known Qwen3-ASR packagings that aren't the single-file qwen3_asr GGUF transcribe.cpp reads: refuse them with
-        // what they are and what Hex needs, instead of the generic "can't run yet" (the model itself is one Hex runs).
+        // Qwen3-ASR ships in three wrappers: transcribe.cpp's single-file qwen3_asr, an audio.cpp bundle whose family
+        // is a spec key, and llama.cpp's qwen3vl decoder (with a separate mmproj). All three are Qwen3-ASR models, so
+        // let them in; the native load decides what it can actually run, with the usual fallback when it can't.
         when (architecture) {
-            "qwen3vl" -> throw IllegalArgumentException(
-                "this is a Qwen3-ASR model in llama.cpp's qwen3vl format (the audio encoder is a separate mmproj file); " +
-                    "Hex needs a single-file qwen3_asr GGUF of it")
-            "audiocpp" -> throw IllegalArgumentException(
-                if (bundleFamily == null) "this model is packaged for the audio.cpp app; Hex takes qwen3_asr or parakeet GGUFs"
-                else "this is a $bundleFamily model packaged for the audio.cpp app; Hex needs a qwen3_asr GGUF of it")
+            "qwen3vl" -> Unit
+            "audiocpp" -> if (bundleFamily !in GgufHeader.FAMILIES)
+                throw IllegalArgumentException("this audio.cpp bundle holds a ${bundleFamily ?: "non-dictation"} model, " +
+                    "not a qwen3_asr or parakeet GGUF")
             else -> if (architecture !in GgufHeader.FAMILIES)
                 throw IllegalArgumentException("$architecture models can't run in Hex yet (it takes qwen3_asr or parakeet)")
         }
@@ -106,7 +116,8 @@ private class Reader(private val input: InputStream) {
             readLong() ?: throw IllegalArgumentException("its tensor table is malformed") // offset
         }
 
-        return GgufHeader(version, architecture, name, languages.orEmpty(), tensorTypes, dataEnd = consumed)
+        return GgufHeader(version, architecture, name, languages.orEmpty(), tensorTypes, dataEnd = consumed,
+            bundleFamily = bundleFamily)
     }
 
     private fun readStringArray(): List<String>? {

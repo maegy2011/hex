@@ -81,25 +81,33 @@ class GgufHeaderTest {
             .reason.contains("can't run in Hex yet"))
     }
 
-    @Test fun explainsTheLlamaCppQwen3VlPackaging() {
+    @Test fun acceptsTheLlamaCppQwen3VlPackaging() {
         // ggml-org's official Qwen3-ASR GGUFs: a decoder-only qwen3vl file plus a separate mmproj.
         val check = GgufHeader.check(gguf("qwen3vl"))
-        assertTrue("expected Refused but got $check", check is GgufHeaderCheck.Refused)
-        val reason = (check as GgufHeaderCheck.Refused).reason
-        assertTrue("unexpected reason \"$reason\"", reason.contains("qwen3vl") && reason.contains("qwen3_asr"))
+        assertTrue("expected Ok but got $check", check is GgufHeaderCheck.Ok)
+        val header = (check as GgufHeaderCheck.Ok).header
+        assertEquals("qwen3_asr", header.family)
+        assertTrue(header.isAsr)
     }
 
-    @Test fun explainsAnAudioCppBundle() {
+    @Test fun acceptsAnAudioCppQwen3AsrBundle() {
         // QwenCleo-ASR-GGUF and friends: the whole model under "audiocpp", family in a separate key.
         val check = GgufHeader.check(gguf("audiocpp", stringKeys = listOf("audiocpp.model_spec.family" to "qwen3_asr")))
-        assertTrue("expected Refused but got $check", check is GgufHeaderCheck.Refused)
-        val reason = (check as GgufHeaderCheck.Refused).reason
-        assertTrue("unexpected reason \"$reason\"", reason.contains("qwen3_asr") && reason.contains("audio.cpp"))
+        assertTrue("expected Ok but got $check", check is GgufHeaderCheck.Ok)
+        val header = (check as GgufHeaderCheck.Ok).header
+        assertEquals("qwen3_asr", header.family)
+        assertTrue(header.isAsr)
     }
 
-    @Test fun explainsAnAudioCppBundleWithoutAFamily() {
-        val check = GgufHeader.check(gguf("audiocpp"))
+    @Test fun refusesAnAudioCppBundleOfAnotherFamily() {
+        val check = GgufHeader.check(gguf("audiocpp", stringKeys = listOf("audiocpp.model_spec.family" to "llama")))
         assertTrue(check is GgufHeaderCheck.Refused)
-        assertTrue("unexpected reason $check", (check as GgufHeaderCheck.Refused).reason.contains("audio.cpp"))
+        assertTrue("unexpected reason $check", (check as GgufHeaderCheck.Refused).reason.contains("llama"))
+    }
+
+    @Test fun acceptsBf16Weights() {
+        val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(30))) as GgufHeaderCheck.Ok).header
+        assertEquals(setOf(30), header.tensorTypes)
+        assertTrue(header.tensorTypesSupported())
     }
 }
