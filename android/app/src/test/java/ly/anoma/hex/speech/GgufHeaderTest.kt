@@ -55,12 +55,13 @@ class GgufHeaderTest {
         assertTrue(header.isAsr)
     }
 
-    @Test fun acceptsQ8_0AndRefusesKQuant() {
+    @Test fun acceptsQ8_0AndRefusesAnUnsupportedQuant() {
         assertTrue(GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(8))).let {
             (it as GgufHeaderCheck.Ok).header.tensorTypesSupported()
         })
-        val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(12))) as GgufHeaderCheck.Ok).header
-        assertEquals(setOf(12), header.tensorTypes)
+        // Q8_K (15) is a K-quant transcribe.cpp's linear allowlist doesn't include.
+        val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(15))) as GgufHeaderCheck.Ok).header
+        assertEquals(setOf(15), header.tensorTypes)
         assertEquals(false, header.tensorTypesSupported())
     }
 
@@ -109,5 +110,20 @@ class GgufHeaderTest {
         val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(30))) as GgufHeaderCheck.Ok).header
         assertEquals(setOf(30), header.tensorTypes)
         assertTrue(header.tensorTypesSupported())
+    }
+
+    @Test fun acceptsAQ4_K_MHeader() {
+        // A Q4_K_M model keeps its norms/bias F32, conv kernels F16 and embeddings Q6_K; the rest is Q4_K.
+        val check = GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(12, 14, 0, 1)))
+        assertTrue("expected Ok but got $check", check is GgufHeaderCheck.Ok)
+        val header = (check as GgufHeaderCheck.Ok).header
+        assertEquals(setOf(0, 1, 12, 14), header.tensorTypes)
+        assertTrue(header.tensorTypesSupported())
+    }
+
+    @Test fun refusesQ2_KWeights() {
+        // ggml's Q2_K / Q3_K aren't in transcribe.cpp's linear allowlist.
+        val header = (GgufHeader.check(gguf("qwen3_asr", tensorTypes = listOf(10))) as GgufHeaderCheck.Ok).header
+        assertEquals(false, header.tensorTypesSupported())
     }
 }

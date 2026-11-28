@@ -34,9 +34,14 @@ internal class GgufHeader(
     fun tensorTypesSupported() = tensorTypes.all { it in SUPPORTED }
 
     companion object {
-        /** The ggml tensor types Hex Android runs on the CPU. BF16 is included because the Qwen3-ASR GGUFs in the
-         *  wild (audio.cpp bundles) store their encoder weights that way; ggml converts it on the ARM CPU. */
-        val SUPPORTED: Set<Int> = setOf(0 /*F32*/, 1 /*F16*/, 8 /*Q8_0*/, 30 /*BF16*/)
+        /** The ggml tensor types Hex Android runs on the CPU. Mirrors transcribe.cpp's TRANSCRIBE_QUANT_LINEAR_TYPES
+         *  (F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K, Q5_K, Q6_K); the Q4_K_M tier of transcribe-quantize
+         *  keeps norms/bias F32 and conv kernels F16, so a properly quantized file runs on ARM. The native loader still
+         *  checks each tensor's exact type and shape; this is only the first, cheap filter on import. */
+        val SUPPORTED: Set<Int> = setOf(
+            0 /*F32*/, 1 /*F16*/, 2 /*Q4_0*/, 3 /*Q4_1*/, 6 /*Q5_0*/, 7 /*Q5_1*/,
+            8 /*Q8_0*/, 12 /*Q4_K*/, 13 /*Q5_K*/, 14 /*Q6_K*/, 30 /*BF16*/,
+        )
         /** The dictation-model architectures Android's transcribe.cpp build keeps. */
         val FAMILIES = setOf("qwen3_asr", "parakeet")
         /** Families that are dictation models from a person's point of view. */
