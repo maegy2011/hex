@@ -8,6 +8,8 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -126,7 +128,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Observe them even while trying the keyboard inside this page.
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
-        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, CustomModels.PREFS).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
         val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
         stores.forEach { it.registerOnSharedPreferenceChangeListener(changed) }
         onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(changed) } }
@@ -389,6 +391,42 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 ModelStore.State.Available -> null
                             } else if (english == ModelStore.State.Ready) stringResource(R.string.fast_english_in_use) else null
                             if (line != null) { Rule(); Entry(line, action = { open(Page.Labs) }, titleLines = 3) }
+                        }
+                        Card {
+                            // A person's own GGUF speech model (an on-device qwen3_asr, e.g. for Egyptian Arabic), added
+                            // with "Add model file…" and used for Arabic dictation in place of Hex's downloads.
+                            val customModels = remember(revision) { CustomModels.list(context) }
+                            val selectedCustom = remember(revision) { CustomModels.selected(context) }
+                            var modelNote by remember { mutableStateOf<String?>(null) }
+                            val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                                if (uri != null) when (val result = CustomModels.importModel(context, uri)) {
+                                    is Imported.Ok -> CustomModels.select(context, result.model.id)
+                                    is Imported.Refused -> modelNote = result.reason
+                                }
+                            }
+                            Label(stringResource(R.string.custom_model), muted = true, size = 14,
+                                mod = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp))
+                            if (selectedCustom == null) {
+                                Entry(stringResource(R.string.custom_model_in_use), note = stringResource(R.string.custom_model_none_detail))
+                            } else {
+                                Entry(stringResource(R.string.custom_model_in_use),
+                                    note = stringResource(R.string.custom_model_in_use_detail),
+                                    value = selectedCustom.name + " · " + selectedCustom.megabytes + " MB",
+                                    action = { CustomModels.useBuiltIn(context) })
+                            }
+                            Rule(); Entry(stringResource(R.string.custom_model_add), value = "＋",
+                                action = { pick.launch(arrayOf("*/*", "application/octet-stream")) })
+                            customModels.forEach { m ->
+                                if (m.id != selectedCustom?.id) {
+                                    Rule()
+                                    Entry(m.name + " · " + m.family, note = m.languages.joinToString(",") + " · " + m.megabytes + " MB",
+                                        value = "✓", action = { CustomModels.select(context, m.id) })
+                                }
+                            }
+                            modelNote?.let { note ->
+                                Rule(); Entry(stringResource(R.string.custom_model_unusable), note = note, value = "✕",
+                                    action = { modelNote = null })
+                            }
                         }
                     }
                     Page.Keyboard -> {

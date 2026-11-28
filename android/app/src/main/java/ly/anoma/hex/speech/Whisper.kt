@@ -69,6 +69,11 @@ internal object SpeechModel {
     private var english = 0L
     /** Whether libhexenglish.so has been loaded in this process: until then nothing touches [Parakeet]. */
     @Volatile private var englishUsed = false
+    /** The person's own dictation model's session (a qwen3_asr GGUF, Arabic), while it is the model loaded. Like the
+     *  faster one it is a transcribe.cpp session, so it shares [Parakeet] and is mutually exclusive with whisper. */
+    private var custom = 0L
+    /** The installed file the [custom] session holds, so a choice of a new file reopens it. */
+    private var customFile = ""
     /** Android's available memory below which an English dictation keeps today's model, when that is the one loaded,
      * rather than load another: loading is what gets the keyboard's process killed. */
     private const val SHORT_OF_MEMORY = 300_000_000L
@@ -140,10 +145,13 @@ internal object SpeechModel {
     @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
         val before = opened
         decodeAt = 0L; decodeCpu = -1L; whisperRan = false
-        val decoded = transcribe(engineFor(options), pcm, count, { abandoned == job },
-            english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
-            standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
-                whisperPrompt(options.recognitionHints), job) })
+        val decoded =
+            if (useCustomForArabic(options.spoken, options.translate, CustomModels.verifiedHomeModel(app) != null))
+                decodeCustom(app, pcm, count, options, job)
+            else transcribe(engineFor(options), pcm, count, { abandoned == job },
+                english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
+                standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
+                    whisperPrompt(options.recognitionHints), job) })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }
@@ -208,6 +216,45 @@ internal object SpeechModel {
         return bytes?.decodeToString()?.trim()
     }
 
+    /** An Arabic dictation on the person's own qwen3_asr model. The text is inserted as it comes; Arabic has none of the
+     *  English formatting (SentenceEnds, numbers). When the custom model can't run, or fails, the same audio goes to
+     *  today's model (Whisper's weak "ar"), and [RanOn] names what happened. Only a dictation the person discarded is
+     *  not tried again. */
+    private fun decodeCustom(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
+        val standard: (ShortArray, Int) -> String? = { a, n ->
+            decodeStandard(app, a, n, options.languages.joinToString(",") { it.code }, options.translate,
+                whisperPrompt(options.recognitionHints), job)
+        }
+        return when (val result = runCustom(app, pcm, count, job)) {
+            is CustomResult.Text -> Decoded(result.text, RanOn.Custom)
+            is CustomResult.Unavailable -> Decoded(standard(pcm, count), RanOn.CustomUnavailable)
+            CustomResult.Failed ->
+                if (abandoned == job) Decoded(null, RanOn.Custom)
+                else Decoded(standard(pcm, count), RanOn.CustomFailed)
+        }
+    }
+
+    /** Opens (or keeps) the selected custom model and decodes [pcm] on it, the text as it comes. Only Arabic uses it, so
+     *  it stays empty while that language isn't dictated. */
+    private fun runCustom(app: Context, pcm: ShortArray, count: Int, job: Long): CustomResult {
+        val file = CustomModels.verifiedHomeModel(app) ?: return CustomResult.Unavailable(Unready.NoFile)
+        if (custom != 0L && customFile != file.absolutePath) { Parakeet.free(custom); custom = 0L }
+        if (custom == 0L) {
+            // Short of memory with today's model loaded, keep it (as an English dictation keeps the standard model).
+            if (handle != 0L && shortOfMemory(app)) return CustomResult.Unavailable(Unready.LowMemory)
+            unload(); if (english != 0L) freeEnglish()
+            custom = Parakeet.load(file.absolutePath, threads)
+            customFile = if (custom != 0L) file.absolutePath else ""
+            opened++
+        }
+        if (custom == 0L) return CustomResult.Unavailable(if (Parakeet.outOfMemory()) Unready.LowMemory else Unready.LoadFailed)
+        decodeStarts()
+        val text = Parakeet.decode(custom, pcm, count, null, job)?.decodeToString()?.trim()
+        return if (text == null) CustomResult.Failed else CustomResult.Text(text)
+    }
+
+    private fun freeCustom() { if (custom != 0L) Parakeet.free(custom); custom = 0L; customFile = "" }
+
     /** Labs › Diagnostics' speed test: decodes [pcm] as English on [threads] threads, as a dictation does, the model
      * already loaded, and returns the text and whisper.cpp's timings, or null when it failed. [pool] threads are kept
      * ready with the model for this decode, on the cores [mask] names (0: any core), or none (0 threads: new ones for
@@ -253,18 +300,18 @@ internal object SpeechModel {
 
     /** Ends [job]'s decode at whisper.cpp's next check (after an encoder pass or a token). Not under the lock,
      * which that decode holds. */
-    fun abort(job: Long) { abandoned = job; Whisper.abort(job); if (englishUsed) Parakeet.abort(job) }
+    fun abort(job: Long) { abandoned = job; Whisper.abort(job); if (englishUsed || custom != 0L) Parakeet.abort(job) }
 
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
     fun releaseSoon() { timer.execute(::release) }
 
-    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish() }
+    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish(); freeCustom() }
 
     /** Returns whether the downloaded model is the one loaded. */
     private fun load(app: Context): Boolean {
         val path = ModelStore.small.installed(app)?.absolutePath
         if (handle != 0L && loaded == (path ?: "")) return path != null
-        unload(); freeEnglish()
+        unload(); freeEnglish(); freeCustom()
         if (path != null && open(app, path)) return true
         open(app, null)
         return false
@@ -289,6 +336,7 @@ internal object SpeechModel {
         val file = ModelStore.english.verified(app) ?: return EnglishResult.Unavailable(Unready.NoFile)
         if (handle != 0L && shortOfMemory(app)) return EnglishResult.Unavailable(Unready.LowMemory)
         unload()
+        if (custom != 0L) freeCustom()
         englishUsed = true
         english = Parakeet.load(file.absolutePath, threads)
         opened++

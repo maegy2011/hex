@@ -163,6 +163,14 @@
     <string name="fast_english_no_space">Not enough storage</string>
     <!-- Dictation › Speech model, while Faster English dictation is on and downloaded. -->
     <string name="fast_english_in_use">English uses faster dictation (Labs).</string>
+    <!-- Dictation › Custom speech model: a GGUF speech model of your own (an on-device qwen3_asr, e.g. for Arabic)
+         added with Add model file…. It precedes the downloaded models for Arabic dictation and is never sent anywhere. -->
+    <string name="custom_model">Custom model</string>
+    <string name="custom_model_in_use">Your own model</string>
+    <string name="custom_model_none_detail">None added — Arabic dictation uses Hex’s usual model.</string>
+    <string name="custom_model_in_use_detail">Tap to use Hex’s model instead.</string>
+    <string name="custom_model_add">Add model file…</string>
+    <string name="custom_model_unusable">That file can’t be used</string>
     <!-- On mobile data or a metered Wi-Fi, as model_waiting_wifi: the download waits for Wi-Fi unless the person taps
          model_use_mobile_data, whether a tap or Labs › Pick the English model for this phone asked for it. -->
     <string name="fast_english_waiting_wifi">%1$d MB. Starts by itself on Wi-Fi.</string>

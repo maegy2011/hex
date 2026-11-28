@@ -23,9 +23,22 @@ internal sealed interface EnglishResult {
     data object Failed : EnglishResult
 }
 
+/** What the person's own model did with a dictation: wrote it, couldn't run ([Unready] says why), or ran and failed. */
+internal sealed interface CustomResult {
+    data class Text(val text: String) : CustomResult
+    data class Unavailable(val why: Unready) : CustomResult
+    data object Failed : CustomResult
+}
+
+/** Whether an Arabic dictation should use the person's own on-device qwen3_asr model: Arabic is the language, it isn't
+ *  a translated Spanish pair (Hex's only translation), and a custom dictation model is installed. Asked when the
+ *  dictation starts, so a model added or removed later doesn't move one in flight. */
+internal fun useCustomForArabic(spoken: DictationLanguage, translate: Boolean, customInstalled: Boolean) =
+    customInstalled && spoken == DictationLanguage.Arabic && !translate
+
 /** The model that wrote a dictation, for Labs › Diagnostics' last dictation: today's, the faster one, or today's after the
  * faster one couldn't run ([Unready] says why) or failed. */
-internal enum class RanOn { Standard, Faster, NoFile, LowMemory, LoadFailed, FasterFailed }
+internal enum class RanOn { Standard, Faster, NoFile, LowMemory, LoadFailed, FasterFailed, Custom, CustomUnavailable, CustomFailed }
 
 /** What Labs › Automatic listens for the language chose for a dictation among [candidates] (the keyboard's language first):
  * the one it was written in ([chosen], an index), each candidate's probability among them and the choice's microseconds.

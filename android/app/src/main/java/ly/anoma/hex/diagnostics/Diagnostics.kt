@@ -568,6 +568,9 @@ internal fun ranOn(ran: RanOn) = when (ran) {
     RanOn.LowMemory -> "standard dictation, as the phone was low on memory for faster English dictation"
     RanOn.LoadFailed -> "standard dictation, as faster English dictation's model didn't load"
     RanOn.FasterFailed -> "standard dictation, after faster English dictation failed (its try is in the decode's time)"
+    RanOn.Custom -> "the custom model you added"
+    RanOn.CustomUnavailable -> "standard dictation, as the custom model you added couldn't run"
+    RanOn.CustomFailed -> "standard dictation, after the custom model you added failed (its try is in the decode's time)"
 }
 
 /** The last real dictation's durations (MicCapture's [DictationTimes]), or that there was none since Hex started. */
