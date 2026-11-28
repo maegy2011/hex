@@ -54,10 +54,16 @@ internal data class KeyboardPage(
     /** Labs › Keyboard › Compact German layout: German's letters without the ü, ö and ä keys, held on u, o and a. */
     val compactGerman: Boolean = false,
 ) {
+    /** Whether this page uses SwiftKey's Arabic layout (ar-swiftkey) with a dedicated diacritics key. */
+    val isSwiftKeyArabic: Boolean get() = swiftKey && letterLayout == KeyboardLetters.SWIFTKEY_ARABIC
+
     /** Which letters the keys draw and hold: [KeyboardLetters.COMPACT_GERMAN] for German with Compact German layout
-     * on, else the layout's own code. */
-    val letterLayout: String get() =
-        if (compactGerman && language.layoutCode == "de") KeyboardLetters.COMPACT_GERMAN else language.layoutCode
+     * on, [KeyboardLetters.SWIFTKEY_ARABIC] for SwiftKey Arabic, else the layout's own code. */
+    val letterLayout: String get() = when {
+        compactGerman && language.layoutCode == "de" -> KeyboardLetters.COMPACT_GERMAN
+        swiftKey && language.layoutCode == "ar" -> KeyboardLetters.SWIFTKEY_ARABIC
+        else -> language.layoutCode
+    }
 
     val lines: List<String> get() = when {
         !symbols -> KeyboardLetters.rows(letterLayout)
@@ -68,8 +74,13 @@ internal data class KeyboardPage(
     }
 
     /** SwiftKey's {&= page has no comma, period or emoji key in its bottom row: these four marks sit between space
-     * and enter instead. Every other page has none, and keeps its comma and period keys. */
-    val bottomMarks: String get() = if (swiftKey && symbols && more) KeyboardLetters.SWIFTKEY_BOTTOM else ""
+     * and enter instead. SwiftKey Arabic has a diacritics key instead. Every other page has none, and keeps its
+     * comma and period keys. */
+    val bottomMarks: String get() = when {
+        swiftKey && symbols && more && !isSwiftKeyArabic -> KeyboardLetters.SWIFTKEY_BOTTOM
+        isSwiftKeyArabic && !symbols -> "ـ" // Diacritics key (tatweel as placeholder, shows تشكيل on long press)
+        else -> ""
+    }
 
     /** What the bottom row's comma key types: the field's own mark on the letters (Gboard's @ in an email
      * field and / in a URL), a comma on ?123, and =<'s <, which that page's seven-key row leaves out. */

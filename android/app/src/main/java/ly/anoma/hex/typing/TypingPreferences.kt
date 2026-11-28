@@ -17,6 +17,11 @@ internal class TypingPreferences(context: Context) {
     var autoCapitalize: Boolean
         get() = prefs.getBoolean("autoCapitalize", true)
         set(value) { prefs.edit().putBoolean("autoCapitalize", value).apply() }
+    /** Settings › Keyboard › Input languages: the languages to cycle through with the space bar slide
+     *  (or globe key). Empty means follow the dictation language only. */
+    var inputLanguages: Set<String>
+        get() = prefs.getStringSet(INPUT_LANGUAGES, emptySet()) ?: emptySet()
+        set(value) { prefs.edit().putStringSet(INPUT_LANGUAGES, value).apply() }
     var autocorrect: Boolean
         get() = prefs.getBoolean("autocorrect", true)
         set(value) { prefs.edit().putBoolean("autocorrect", value).apply() }
@@ -239,5 +244,6 @@ internal class TypingPreferences(context: Context) {
         const val KEY_COLORS = "keyColors"
         const val KEY_COLOR = "keyColor"
         const val TEST_KEYBOARD_ON_HOME = "testKeyboardOnHome"
+        const val INPUT_LANGUAGES = "inputLanguages"
     }
 }

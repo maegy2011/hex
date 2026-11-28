@@ -103,6 +103,12 @@ class HexKeyboard : InputMethodService() {
         VoiceOnly.collapses(feedback.voiceBarFromMenu, collapsed, engine.secure) -> true
         else -> null
     }
+    /** The languages the user selected to cycle through (Settings › Keyboard › Input languages). Empty = follow dictation. */
+    private fun selectedLayouts(): List<Spoken> {
+        val codes = feedback.inputLanguages
+        if (codes.isEmpty()) return Spoken.entries.toList()
+        return codes.mapNotNull { Spoken.matching(it) }.distinct()
+    }
     private lateinit var capture: MicCapture
     /** The field dictations are spoken in, so a text only ever goes back into its own. */
     private val field = DictationField()
@@ -312,7 +318,7 @@ class HexKeyboard : InputMethodService() {
      * which tells the gesture not to also type its space. */
     fun switchLayout(): Boolean {
         if (capture.phase != SpeechPhase.Idle) return false
-        val layouts = Spoken.entries.toList()
+        val layouts = selectedLayouts()
         val index = layouts.indexOf(feedback.layout)
         feedback.layout = layouts[(index + 1).mod(layouts.size)]
         val old = view ?: return true

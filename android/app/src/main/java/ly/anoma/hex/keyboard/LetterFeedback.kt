@@ -155,6 +155,18 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                     'ه' -> "هة"; 'ة' -> "ةه"; 'ك' -> "كگ"; 'ء' -> "ءأإآ"
                     else -> null
                 }
+                // SwiftKey Arabic layout: same letter forms as Gboard Arabic, plus Arabic diacritics (تشكيل)
+                // on letters that commonly take them. The diacritics key on the bottom row offers all harakat.
+                "ar-swiftkey" -> when (lower) {
+                    'ا' -> "اأإآٱَُِّْ"; 'أ' -> "أإآاَُِّْ"; 'إ' -> "إأآاَُِّْ"; 'آ' -> "آأإاَُِّْ"
+                    'ب' -> "بَُِّْ"; 'ت' -> "تَُِّْ"; 'ث' -> "ثَُِّْ"; 'ج' -> "جَُِّْ"; 'ح' -> "حَُِّْ"; 'خ' -> "خَُِّْ"
+                    'د' -> "دَُِّْ"; 'ذ' -> "ذَُِّْ"; 'ر' -> "رَُِّْ"; 'ز' -> "زَُِّْ"; 'س' -> "سَُِّْ"; 'ش' -> "شَُِّْ"
+                    'ص' -> "صَُِّْ"; 'ض' -> "ضَُِّْ"; 'ط' -> "طَُِّْ"; 'ظ' -> "ظَُِّْ"; 'ع' -> "عَُِّْ"; 'غ' -> "غَُِّْ"
+                    'ف' -> "فَُِّْ"; 'ق' -> "قَُِّْ"; 'ك' -> "كگَُِّْ"; 'ل' -> "لَُِّْ"; 'م' -> "مَُِّْ"; 'ن' -> "نَُِّْ"
+                    'ه' -> "هةَُِّْ"; 'و' -> "وؤۆۏَُِّْ"; 'ي' -> "يىئَُِّْ"; 'ى' -> "ىيَُِّْ"; 'ئ' -> "ئيىَُِّْ"
+                    'ة' -> "ةهَُِّْ"; 'ء' -> "ءأإآ"
+                    else -> null
+                }
                 else -> accents[lower]
             }
             return raw.orEmpty().map { (if (c.isUpperCase()) (if (it == 'ß') 'ẞ' else it.uppercaseChar()) else it).toString() }
@@ -237,5 +249,18 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         /** SwiftKey layout's held period: one row, the period under the finger. A sideways flick picks at once. */
         val swiftKeyPeriodHolds = listOf(listOf("!", ",", ".", "?"))
         const val SWIFTKEY_PERIOD_DEFAULT = 2
+
+        /** Arabic diacritics (تشكيل / harakat) for the SwiftKey Arabic layout's dedicated diacritics key.
+         *  Each entry is a combining character that attaches to the previous letter. */
+        val ARABIC_DIACRITICS = listOf(
+            "\u064E", // Fatha (َ) - short 'a'
+            "\u064F", // Damma (ُ) - short 'u'
+            "\u0650", // Kasra (ِ) - short 'i'
+            "\u0652", // Sukun (ْ) - no vowel
+            "\u0651", // Shadda (ّ) - gemination
+            "\u064B", // Tanween Fatha (ً) - an
+            "\u064D", // Tanween Kasra (ٍ) - in
+            "\u064C", // Tanween Damma (ٌ) - un
+        )
     }
 }

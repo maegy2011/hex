@@ -68,11 +68,11 @@ private enum class Page(val title: Int) {
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
-    Sounds(R.string.dictation_sound);
+    Sounds(R.string.dictation_sound), InputLanguages(R.string.input_languages);
     val parent get() = when (this) {
         Diagnostics, KeyColors, Sounds -> Labs
         Language, Styles, Replacements, WordsFile -> Dictation
-        Layout, Height -> Keyboard
+        Layout, Height, InputLanguages -> Keyboard
         Policy, Licences -> Privacy
         Licence -> Licences
         else -> Home
@@ -217,6 +217,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val letterSymbols = remember(revision) { typing.letterSymbols }
     val numberRow = remember(revision) { typing.numberRow }
     val localCurrency = remember(revision) { typing.localCurrency }
+    val inputLanguages = remember(revision) { typing.inputLanguages }
     var copied by remember(transcript) { mutableStateOf(false) }
     fun open(next: Page) {
         // A send in progress keeps the form; leaving it otherwise drops what was written.
@@ -434,6 +435,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(R.string.settings_keyboard_layout),
                                 if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else null,
                                 selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) })
+                            Rule(); Entry(stringResource(R.string.input_languages),
+                                if (inputLanguages.isEmpty()) stringResource(R.string.settings_layout_follows, automatic.label) else null,
+                                if (inputLanguages.isEmpty()) stringResource(R.string.settings_automatic) else inputLanguages.joinToString(", ") { Spoken.matching(it)?.label ?: it },
+                                { open(Page.InputLanguages) })
                             Rule(); Entry(stringResource(R.string.settings_keyboard_height), value = stringResource(height.label), action = { open(Page.Height) })
                             Rule(); Toggle(stringResource(R.string.settings_auto_capitalisation), stringResource(R.string.settings_auto_capitalisation_detail),
                                 autoCapitalize) { typing.autoCapitalize = it }
@@ -782,6 +787,19 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 else if (automaticChoices.size > 1) languageList
                                 else languageList + " · " + stringResource(R.string.dictation_language_automatic_detail),
                                 if (chosen) "✓" else "", { pick(); open(page.parent) })
+                        }
+                    }
+                    Page.InputLanguages -> Card {
+                        // Multi-select: user picks which Spoken layouts to cycle through.
+                        // Empty means follow the dictation language only.
+                        val availableLayouts = Spoken.entries.filter { it.hasModel || it.layoutCode == "ar" }
+                        availableLayouts.forEachIndexed { i, spoken ->
+                            if (i != 0) Rule()
+                            val chosen = inputLanguages.contains(spoken.layoutCode)
+                            Entry(spoken.label,
+                                if (chosen) stringResource(R.string.input_languages_detail) else null,
+                                if (chosen) "✓" else "",
+                                { typing.inputLanguages = if (chosen) inputLanguages - spoken.layoutCode else inputLanguages + spoken.layoutCode })
                         }
                     }
                     Page.Policy, Page.Licences, Page.Licence -> {

@@ -20,6 +20,9 @@ internal object KeyboardLetters {
         // right as stored; Android shapes each run RTL in its keycaps. Full RTL mirroring of the row's key
         // placement (ض at the right edge) is a device-verification item.
         "ar" to listOf("ضصثقفغعهخحج", "شسيبالتنمك", "طدذزوظةىرء"),
+        // SwiftKey Arabic layout (Labs › Keyboard › SwiftKey layout): SwiftKey's Arabic key arrangement
+        // with a dedicated diacritics (تشكيل) key on the bottom row. The layout mirrors SwiftKey's order.
+        "ar-swiftkey" to listOf("ضصثقفغعهخحج", "شسيبالتنمك", "طدذزوظةىرء"),
         // ЙЦУКЕН, as iPhone Hex and Gboard draw it: 11, 11 and 9 letters, so shift and delete are one
         // letter wide. ё is held on е and ъ on ь.
         "ru" to listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
@@ -28,6 +31,9 @@ internal object KeyboardLetters {
     /** The letters' key for Labs › Keyboard › Compact German layout. Only the keys and their holds use it; the
      * typing model, suggestions and autocorrect stay German's ("de"). */
     const val COMPACT_GERMAN = "de-compact"
+    /** The letters' key for Labs › Keyboard › SwiftKey layout's Arabic layout. Uses SwiftKey's Arabic key
+     * arrangement with a dedicated diacritics (تشكيل) key. The typing model stays Arabic's ("ar"). */
+    const val SWIFTKEY_ARABIC = "ar-swiftkey"
 
     /** The number row's digits, in the order Gboard's row 1 holds them. */
     const val DIGITS = "1234567890"
