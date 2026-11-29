@@ -298,6 +298,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         var at = 0f
         for ((key, width) in gboardBottom()) { bottom.add(key, at, width); at += width }
         for (k in markKeys) bottom.add(k, 10f, 0f)
+        // Every key layBottom() moves must already be a child with a Span: place() casts its layout params.
+        // The Arabic panel's mic is added here too (like the old تشكيل key), hidden until that page shows.
+        micKey.visibility = GONE
+        bottom.add(micKey, 10f, 0f)
         // Gboard's emoji panel ends with ABC and delete; Hex puts a space bar between them.
         val letters = caps.cap(context.getString(R.string.keyboard_letters_label), context.getString(R.string.keyboard_letters),
             modifier, 17f) { host.closeEmoji(); ime.engine.letters() }
