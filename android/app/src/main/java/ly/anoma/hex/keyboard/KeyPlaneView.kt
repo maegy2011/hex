@@ -247,8 +247,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 MotionEvent.ACTION_MOVE -> if (v.isPressed) {
                     spaceGesture.move(e.x, e.y, e.eventTime)
                     if (!spaceGesture.still) removeCallbacks(switchLanguage)
-                    // A deliberate horizontal slide switches the layout once, instead of moving the cursor.
-                    if (spaceGesture.sliding && !spaceSwitched) { spaceSwitched = true; host.switchLayout() }
+                    // A deliberate sideways slide switches the layout once, instead of moving the cursor.
+                    if (!spaceSwitched && spaceGesture.sideways(e.x, e.y)) {
+                        spaceSwitched = true
+                        host.switchLayout()
+                    }
                 }
                 MotionEvent.ACTION_UP -> if (roll.up(v)) {
                     removeCallbacks(switchLanguage); val pressed = v.isPressed; v.isPressed = false
@@ -290,19 +293,22 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             k.visibility = GONE
             markKeys.add(k)
         }
-        // SwiftKey Arabic layout: dedicated diacritics (تشكيل) key on the bottom row.
-        diacriticsKey = caps.cap("ـ", context.getString(R.string.keyboard_diacritics_label), modifier) {
-            // Tap types tatweel (ـ), long press opens diacritics menu
+        // SwiftKey Arabic layout: dedicated diacritics (تشكيل) key on the bottom row. Tapping it opens the
+        // harakat (it types no character of its own); holding it offers them in place, as a held letter does.
+        lateinit var diacritics: KeyCap
+        diacritics = caps.cap("تشكيل", context.getString(R.string.keyboard_diacritics_label), modifier, 11f) {
+            host.openAccents(LetterFeedback.ARABIC_DIACRITICS, diacritics)
         }
-        diacriticsKey!!.textEntry = false
-        typesOnLift(diacriticsKey!!, preview = { "ـ" },
+        diacritics.textEntry = false
+        typesOnLift(diacritics, preview = { null },
             holds = { listOf(LetterFeedback.ARABIC_DIACRITICS) },
-            type = { option -> if (option != null) ime.engine.type(option) else diacriticsKey!!.performClick() })
-        bottomSlides[diacriticsKey!!] = { ime.engine.type("ـ") }
-        diacriticsKey!!.visibility = GONE
+            type = { option -> if (option != null) ime.engine.type(option) else diacritics.performClick() })
+        diacritics.visibility = GONE
+        diacriticsKey = diacritics
         var at = 0f
         for ((key, width) in gboardBottom()) { bottom.add(key, at, width); at += width }
         for (k in markKeys) bottom.add(k, 10f, 0f)
+        bottom.add(diacritics, 10f, 0f)
         // Gboard's emoji panel ends with ABC and delete; Hex puts a space bar between them.
         val letters = caps.cap(context.getString(R.string.keyboard_letters_label), context.getString(R.string.keyboard_letters),
             modifier, 17f) { host.closeEmoji(); ime.engine.letters() }
@@ -1084,10 +1090,12 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val next = ime.preferences.options(ime.nextEnglish)
         // Translation is always from Spanish, also while Automatic listens for it among other languages.
         val label = if (next.translate) context.getString(R.string.keyboard_space_translate, DictationLanguage.Spanish.label)
-            else next.spoken.label
+            else ime.pickedLayout?.label ?: next.spoken.label
         spaceKey.contentDescription = context.getString(R.string.keyboard_space)
-        spaceKey.longClickLabel = context.getString(R.string.keyboard_space_language_action, label)
-        spaceKey.label?.text = label
+        spaceKey.longClickLabel = context.getString(R.string.keyboard_space_language_action, next.spoken.label)
+        // Arrows either side of the language show the space bar slides to another one (Settings › Keyboard ›
+        // Input languages); with one layout there is nothing to reach and the bar keeps the plain label.
+        spaceKey.label?.text = if (ime.cyclesLayouts) "‹ $label ›" else label
         spaceKey.labelSize = if (next.translate) 12f else 14f
         spaceKey.requestLayout() // A longer language name is fitted to the bar again.
     }

@@ -2,6 +2,7 @@ package ly.anoma.hex.keyboard
 
 import ly.anoma.hex.speech.Spoken
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,5 +100,24 @@ class SwiftKeyLayoutTest {
             assertTrue("${shown.lines.joinToString(" ")} draws $twice twice", twice.isEmpty())
             if (more) assertTrue("{&= draws no \$ with $currency", '$' in drawn || currency == null)
         }
+    }
+
+    /** SwiftKey Arabic (العربية): its own letters and the dedicated diacritics key, never the {&= marks, so the
+     * bottom row still adds up to Gboard's ten tenths. */
+    @Test fun swiftKeyArabicHasItsOwnLettersAndNoMarks() {
+        val arabic = page(symbols = false, language = Spoken.Arabic)
+        assertEquals(KeyboardLetters.SWIFTKEY_ARABIC, arabic.letterLayout)
+        assertTrue(arabic.isSwiftKeyArabic)
+        assertEquals(KeyboardLetters.rows("ar-swiftkey"), arabic.lines)
+        assertEquals("", arabic.bottomMarks)
+        // Its symbol pages keep Gboard's bottom row: no marks, so comma and period still show.
+        assertEquals("", page(symbols = true, more = true, language = Spoken.Arabic).bottomMarks)
+        // Off Labs › SwiftKey layout, Arabic keeps its plain keys and no diacritics key.
+        val plain = page(symbols = false, swiftKey = false, language = Spoken.Arabic)
+        assertFalse(plain.isSwiftKeyArabic)
+        assertEquals("ar", plain.letterLayout)
+        // The diacritics key offers the harakat, and a held Arabic letter offers them too.
+        assertEquals(8, LetterFeedback.ARABIC_DIACRITICS.size)
+        assertTrue(LetterFeedback.holds('ب', "ar-swiftkey", null).containsAll(LetterFeedback.ARABIC_DIACRITICS.take(5)))
     }
 }

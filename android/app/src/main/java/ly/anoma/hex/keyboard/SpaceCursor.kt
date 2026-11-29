@@ -31,6 +31,13 @@ internal class SpaceGesture(private val start: Float, private val step: Float, p
 
     fun characters(distance: Float) = if (distance < start) 0 else ((distance - start) / step).toInt() + 1
 
+    /** Whether the finger has slid far enough sideways to switch the layout: [start] across, more across than
+     * down, and at once however quick the swipe (the cursor slide's [QUICK_MS] wait is for typing, not switching). */
+    fun sideways(x: Float, y: Float): Boolean {
+        val dx = x - originX
+        return abs(dx) >= start && abs(dx) > abs(y - originY)
+    }
+
     /** Still enough for a long press to mean the menu. */
     val still get() = moved < stillSlop
 

@@ -103,12 +103,15 @@ class HexKeyboard : InputMethodService() {
         VoiceOnly.collapses(feedback.voiceBarFromMenu, collapsed, engine.secure) -> true
         else -> null
     }
-    /** The languages the user selected to cycle through (Settings › Keyboard › Input languages). Empty = follow dictation. */
+    /** The languages the user selected to cycle through (Settings › Keyboard › Input languages), in the keyboard's
+     * own order; empty = every layout. */
     private fun selectedLayouts(): List<Spoken> {
         val codes = feedback.inputLanguages
         if (codes.isEmpty()) return Spoken.entries.toList()
-        return codes.mapNotNull { Spoken.matching(it) }.distinct()
+        return Spoken.entries.filter { it.layoutCode in codes }
     }
+    /** Whether the space bar's slide has a second layout to reach: its arrows show only then. */
+    internal val cyclesLayouts get() = selectedLayouts().size > 1
     private lateinit var capture: MicCapture
     /** The field dictations are spoken in, so a text only ever goes back into its own. */
     private val field = DictationField()
@@ -120,6 +123,9 @@ class HexKeyboard : InputMethodService() {
     /** The options the dictation in flight started with: its language decides mid-sentence case. */
     internal val feedback by lazy { TypingPreferences(this) }
     internal val layoutLanguage get() = feedback.layout ?: preferences.spoken.layout ?: Spoken.English
+    /** The layout the person picked for the keys (Settings › Keyboard › Layout, or the space bar's slide), if any:
+     * null follows the dictation language. */
+    internal val pickedLayout get() = feedback.layout
     /** The keys' typing model, or none when the layout is only English's stand-in for a dictation language
      * without one: English keys and accents, but no English next words or autocorrections for its text. */
     internal val typingLanguage get() = typingLayout(feedback.layout, preferences.spoken)?.layoutCode

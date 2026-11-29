@@ -437,7 +437,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) })
                             Rule(); Entry(stringResource(R.string.input_languages),
                                 if (inputLanguages.isEmpty()) stringResource(R.string.settings_layout_follows, automatic.label) else null,
-                                if (inputLanguages.isEmpty()) stringResource(R.string.settings_automatic) else inputLanguages.joinToString(", ") { Spoken.matching(it)?.label ?: it },
+                                if (inputLanguages.isEmpty()) stringResource(R.string.settings_automatic)
+                                else Spoken.entries.filter { it.layoutCode in inputLanguages }.joinToString(", ") { it.label },
                                 { open(Page.InputLanguages) })
                             Rule(); Entry(stringResource(R.string.settings_keyboard_height), value = stringResource(height.label), action = { open(Page.Height) })
                             Rule(); Toggle(stringResource(R.string.settings_auto_capitalisation), stringResource(R.string.settings_auto_capitalisation_detail),
@@ -790,14 +791,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                     Page.InputLanguages -> Card {
-                        // Multi-select: user picks which Spoken layouts to cycle through.
-                        // Empty means follow the dictation language only.
+                        // Multi-select: the languages the space bar's slide cycles through, in this order.
+                        // None picked follows the dictation language, as before.
                         val availableLayouts = Spoken.entries.filter { it.hasModel || it.layoutCode == "ar" }
                         availableLayouts.forEachIndexed { i, spoken ->
                             if (i != 0) Rule()
                             val chosen = inputLanguages.contains(spoken.layoutCode)
                             Entry(spoken.label,
-                                if (chosen) stringResource(R.string.input_languages_detail) else null,
+                                if (i == 0) stringResource(R.string.input_languages_detail) else null,
                                 if (chosen) "✓" else "",
                                 { typing.inputLanguages = if (chosen) inputLanguages - spoken.layoutCode else inputLanguages + spoken.layoutCode })
                         }

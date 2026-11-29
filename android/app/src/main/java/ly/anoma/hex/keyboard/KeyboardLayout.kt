@@ -74,13 +74,8 @@ internal data class KeyboardPage(
     }
 
     /** SwiftKey's {&= page has no comma, period or emoji key in its bottom row: these four marks sit between space
-     * and enter instead. SwiftKey Arabic has a diacritics key instead. Every other page has none, and keeps its
-     * comma and period keys. */
-    val bottomMarks: String get() = when {
-        swiftKey && symbols && more && !isSwiftKeyArabic -> KeyboardLetters.SWIFTKEY_BOTTOM
-        isSwiftKeyArabic && !symbols -> "ـ" // Diacritics key (tatweel as placeholder, shows تشكيل on long press)
-        else -> ""
-    }
+     * and enter instead. Every other page has none, and keeps its comma and period keys. */
+    val bottomMarks: String get() = if (swiftKey && symbols && more && !isSwiftKeyArabic) KeyboardLetters.SWIFTKEY_BOTTOM else ""
 
     /** What the bottom row's comma key types: the field's own mark on the letters (Gboard's @ in an email
      * field and / in a URL), a comma on ?123, and =<'s <, which that page's seven-key row leaves out. */
