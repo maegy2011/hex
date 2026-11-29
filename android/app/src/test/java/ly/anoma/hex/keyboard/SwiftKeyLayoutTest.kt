@@ -11,9 +11,9 @@ import org.junit.Test
  * {&= pages, which still type every printable ASCII character and never draw a key twice. */
 class SwiftKeyLayoutTest {
     private fun page(symbols: Boolean, more: Boolean = false, currency: Char? = null, swiftKey: Boolean = true,
-                     language: Spoken = Spoken.English) =
+                     language: Spoken = Spoken.English, kind: FieldKind = FieldKind.Text) =
         KeyboardPage(language, symbols, more, shifted = false, locked = false, enter = EnterKey(null, 0),
-            currency = currency, swiftKey = swiftKey)
+            kind = kind, currency = currency, swiftKey = swiftKey)
 
     @Test fun offThePagesAreGboardsAsBefore() {
         assertEquals(page(symbols = true, swiftKey = false).lines, KeyboardLetters.numbers())
@@ -102,8 +102,8 @@ class SwiftKeyLayoutTest {
         }
     }
 
-    /** SwiftKey Arabic (العربية): its own letters and the dedicated diacritics key, never the {&= marks, so the
-     * bottom row still adds up to Gboard's ten tenths. */
+    /** SwiftKey Arabic (العربية): its own letters, never the {&= marks; no separate diacritics key (the period
+     * key holds the harakat); shift and delete a full letter and a half wide. */
     @Test fun swiftKeyArabicHasItsOwnLettersAndNoMarks() {
         val arabic = page(symbols = false, language = Spoken.Arabic)
         assertEquals(KeyboardLetters.SWIFTKEY_ARABIC, arabic.letterLayout)
@@ -112,12 +112,48 @@ class SwiftKeyLayoutTest {
         assertEquals("", arabic.bottomMarks)
         // Its symbol pages keep Gboard's bottom row: no marks, so comma and period still show.
         assertEquals("", page(symbols = true, more = true, language = Spoken.Arabic).bottomMarks)
-        // Off Labs › SwiftKey layout, Arabic keeps its plain keys and no diacritics key.
+        // Off Labs › SwiftKey layout, Arabic keeps its plain keys.
         val plain = page(symbols = false, swiftKey = false, language = Spoken.Arabic)
         assertFalse(plain.isSwiftKeyArabic)
         assertEquals("ar", plain.letterLayout)
-        // The diacritics key offers the harakat, and a held Arabic letter offers them too.
+        // The harakat are offered on every letter, and the comma types Arabic's فاصلة «،», never Latin «,».
         assertEquals(8, LetterFeedback.ARABIC_DIACRITICS.size)
         assertTrue(LetterFeedback.holds('ب', "ar-swiftkey", null).containsAll(LetterFeedback.ARABIC_DIACRITICS.take(5)))
+        assertEquals(ARABIC_COMMA, arabic.commaText)
+    }
+
+    /** Arabic is Gboard's arrangement read right to left (ض at the top right), stored left to right as drawn:
+     * rows of eleven, ten and eight letters; shift and delete are 1.5 cells, as on English. */
+    @Test fun arabicRowsAreMirroredGboardOrderWithWideSideKeys() {
+        for (layout in listOf("ar", KeyboardLetters.SWIFTKEY_ARABIC)) {
+            val rows = KeyboardLetters.rows(layout)
+            assertEquals(listOf("جحخهعغفقثصض", "كمنتالبيسش", "ىورزدذطظ"), rows)
+            assertEquals(11, rows[0].length); assertEquals(10, rows[1].length); assertEquals(8, rows[2].length)
+            assertEquals(1.5f, KeyboardMetrics.sideWidth(page(symbols = false, language = Spoken.Arabic), rows))
+        }
+        // Every Arabic letter is typable: a key, or held on one; ة and ء moved to holds (ه/ا), harakat added.
+        val rows = KeyboardLetters.rows("ar")
+        val keys = rows.joinToString("").map { it.toString() }.toSet()
+        val held = keys.flatMap { LetterFeedback.holds(it.single(), "ar", null) }.toSet()
+        val letters = "ابتثجحخدذرزسشصضطظعغفقكلمنهويةءئؤأإآى"
+        assertTrue("every Arabic letter is a key or a hold", letters.all { it.toString() in keys || it.toString() in held })
+    }
+
+    /** The comma key types Arabic's فاصلة «،» on an Arabic letters page, Latin «,» in every other language,
+     * and keeps @ in an email field and / in a URL. */
+    @Test fun arabicCommaIsArabicEverywhereElseLatin() {
+        val arabic = page(symbols = false, language = Spoken.Arabic)
+        assertEquals("،", arabic.commaText)
+        assertEquals("،", ARABIC_COMMA)
+        assertEquals(",", page(symbols = false, language = Spoken.English).commaText)
+        assertEquals(",", page(symbols = false, language = Spoken.Russian).commaText)
+        assertEquals(",", page(symbols = false, language = Spoken.French).commaText)
+        // Symbol pages unchanged.
+        assertEquals(",", page(symbols = true, language = Spoken.Arabic).commaText)
+        assertEquals("<", page(symbols = true, more = true, swiftKey = false, language = Spoken.Arabic).commaText)
+        // An email field in Arabic keeps @; a URL field keeps /.
+        assertEquals("@", page(symbols = false, language = Spoken.Arabic, kind = FieldKind.Email).commaText)
+        assertEquals("/", page(symbols = false, language = Spoken.Arabic, kind = FieldKind.Url).commaText)
+        assertEquals("@", page(symbols = false, language = Spoken.English, kind = FieldKind.Email).commaText)
     }
 }

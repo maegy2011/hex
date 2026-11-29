@@ -169,6 +169,11 @@
     <string name="custom_model_in_use">Your own model</string>
     <string name="custom_model_none_detail">None added — Arabic dictation uses Hex’s usual model.</string>
     <string name="custom_model_in_use_detail">Tap to use Hex’s model instead.</string>
+    <string name="custom_model_in_use_note">Arabic dictation runs on %1$s. Tap to use Hex’s model instead.</string>
+    <string name="custom_model_delete">Delete model</string>
+    <string name="custom_model_delete_confirm">Delete %1$s? Hex removes its own copy; the original file stays.</string>
+    <string name="custom_model_delete_action">Delete</string>
+    <string name="custom_model_delete_cancel">Cancel</string>
     <string name="custom_model_add">Add model file…</string>
     <string name="custom_model_unusable">That file can’t be used</string>
     <!-- On mobile data or a metered Wi-Fi, as model_waiting_wifi: the download waits for Wi-Fi unless the person taps

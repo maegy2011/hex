@@ -16,13 +16,13 @@ internal object KeyboardLetters {
         "fr" to listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"),
         "it" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
         "pt" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
-        // Arabic (العربية), three rows of ten as Gboard draws it. The letters order the string left to
-        // right as stored; Android shapes each run RTL in its keycaps. Full RTL mirroring of the row's key
-        // placement (ض at the right edge) is a device-verification item.
-        "ar" to listOf("ضصثقفغعهخحج", "شسيبالتنمك", "طدذزوظةىرء"),
-        // SwiftKey Arabic layout (Labs › Keyboard › SwiftKey layout): SwiftKey's Arabic key arrangement
-        // with a dedicated diacritics (تشكيل) key on the bottom row. The layout mirrors SwiftKey's order.
-        "ar-swiftkey" to listOf("ضصثقفغعهخحج", "شسيبالتنمك", "طدذزوظةىرء"),
+        // Arabic (العربية), Gboard's arrangement read right to left (ض at the top right), stored left to right
+        // as drawn. Rows one and two hold eleven and ten letters; row three holds eight so shift and delete
+        // are a full letter and a half wide. ة is held on ه and ء on ا (LetterFeedback); harakat on any letter.
+        "ar" to listOf("جحخهعغفقثصض", "كمنتالبيسش", "ىورزدذطظ"),
+        // SwiftKey Arabic layout (Labs › Keyboard › SwiftKey layout): the same arrangement as Gboard's Arabic,
+        // with the harakat on every letter and the period key (no dedicated diacritics key).
+        "ar-swiftkey" to listOf("جحخهعغفقثصض", "كمنتالبيسش", "ىورزدذطظ"),
         // ЙЦУКЕН, as iPhone Hex and Gboard draw it: 11, 11 and 9 letters, so shift and delete are one
         // letter wide. ё is held on е and ъ on ь.
         "ru" to listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
@@ -31,8 +31,8 @@ internal object KeyboardLetters {
     /** The letters' key for Labs › Keyboard › Compact German layout. Only the keys and their holds use it; the
      * typing model, suggestions and autocorrect stay German's ("de"). */
     const val COMPACT_GERMAN = "de-compact"
-    /** The letters' key for Labs › Keyboard › SwiftKey layout's Arabic layout. Uses SwiftKey's Arabic key
-     * arrangement with a dedicated diacritics (تشكيل) key. The typing model stays Arabic's ("ar"). */
+    /** The letters' key for Labs › Keyboard › SwiftKey layout's Arabic layout. Gboard's Arabic arrangement with
+     * the harakat on every letter and on the period key. The typing model stays Arabic's ("ar"). */
     const val SWIFTKEY_ARABIC = "ar-swiftkey"
 
     /** The number row's digits, in the order Gboard's row 1 holds them. */

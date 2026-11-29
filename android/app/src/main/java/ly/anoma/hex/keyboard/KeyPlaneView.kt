@@ -112,8 +112,6 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private val period: KeyCap
     // SwiftKey layout's {&= page: four marks between space and enter, gone on every other page.
     private val markKeys = ArrayList<KeyCap>()
-    // SwiftKey Arabic layout: dedicated diacritics (تشكيل) key on the bottom row.
-    private var diacriticsKey: KeyCap? = null
     // SwiftKey layout's held comma: the dictation its hold is about to start, and the key whose hold started one.
     private var pendingTalk: Runnable? = null
     private var talkingKey: KeyCap? = null
@@ -272,8 +270,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         period.longClickLabel = context.getString(R.string.keyboard_more_characters)
         // SwiftKey layout's period on the letters: one row in its own order, and a sideways flick opens it at once.
         typesOnLift(period, preview = { null }, holds = { periodHolds(current) },
-            default = { when { current?.symbols != false -> 0; current?.swiftKey == true -> LetterFeedback.SWIFTKEY_PERIOD_DEFAULT
-                else -> LetterFeedback.PERIOD_DEFAULT } },
+            default = { periodDefault(current) },
             ordered = { swiftKeyLetters(current) }, flicks = { swiftKeyLetters(current) },
             type = { option -> if (option != null) ime.engine.type(option) else period.performClick() })
         bottomSlides[period] = { ime.engine.type(periodText(current)) }
@@ -293,22 +290,9 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             k.visibility = GONE
             markKeys.add(k)
         }
-        // SwiftKey Arabic layout: dedicated diacritics (تشكيل) key on the bottom row. Tapping it opens the
-        // harakat (it types no character of its own); holding it offers them in place, as a held letter does.
-        lateinit var diacritics: KeyCap
-        diacritics = caps.cap("تشكيل", context.getString(R.string.keyboard_diacritics_label), modifier, 11f) {
-            host.openAccents(LetterFeedback.ARABIC_DIACRITICS, diacritics)
-        }
-        diacritics.textEntry = false
-        typesOnLift(diacritics, preview = { null },
-            holds = { listOf(LetterFeedback.ARABIC_DIACRITICS) },
-            type = { option -> if (option != null) ime.engine.type(option) else diacritics.performClick() })
-        diacritics.visibility = GONE
-        diacriticsKey = diacritics
         var at = 0f
         for ((key, width) in gboardBottom()) { bottom.add(key, at, width); at += width }
         for (k in markKeys) bottom.add(k, 10f, 0f)
-        bottom.add(diacritics, 10f, 0f)
         // Gboard's emoji panel ends with ABC and delete; Hex puts a space bar between them.
         val letters = caps.cap(context.getString(R.string.keyboard_letters_label), context.getString(R.string.keyboard_letters),
             modifier, 17f) { host.closeEmoji(); ime.engine.letters() }
@@ -330,15 +314,15 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
 
     /** The bottom row's keys for [page], moved and hidden in place so a finger already on one (?123 switching pages
      * as it goes down) keeps its press. Labs › Keyboard › SwiftKey layout: emoji before the comma on the letters; on
-     * 123 no emoji key and a wider space; on {&= space, then its four marks, then enter. SwiftKey Arabic: diacritics
-     * key (تشكيل) on the letters page. Off, Gboard's row. */
+     * 123 no emoji key and a wider space; on {&= space, then its four marks, then enter. SwiftKey Arabic's letters
+     * have a wider space (no separate diacritics key: the period key holds the harakat). Off, Gboard's row. */
     private fun layBottom(page: KeyboardPage) {
         val marks = page.bottomMarks
         val mode = KeyboardMetrics.MODE; val enter = KeyboardMetrics.ENTER
         val keys: List<Pair<KeyCap, Float>> = when {
             !page.swiftKey -> gboardBottom()
             page.isSwiftKeyArabic && !page.symbols -> listOf(modeKey to mode, comma to KeyboardMetrics.COMMA,
-                spaceKey to KeyboardMetrics.SPACE, diacriticsKey!! to 1f, period to KeyboardMetrics.PERIOD, enterKey to enter)
+                spaceKey to KeyboardMetrics.SPACE + 1f, period to KeyboardMetrics.PERIOD, enterKey to enter)
             marks.isNotEmpty() -> listOf(modeKey to mode, spaceKey to 10f - mode - enter - marks.length) +
                 markKeys.take(marks.length).map { it to 1f } + (enterKey to enter)
             page.symbols -> listOf(modeKey to mode, comma to KeyboardMetrics.COMMA, spaceKey to KeyboardMetrics.SPACE + KeyboardMetrics.EMOJI,
@@ -347,7 +331,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter)
         }
         val shown = keys.mapTo(HashSet()) { it.first }
-        for (k in listOf(modeKey, comma, emojiKey, spaceKey, period, enterKey) + markKeys + (diacriticsKey?.let { listOf(it) } ?: emptyList())) {
+        for (k in listOf(modeKey, comma, emojiKey, spaceKey, period, enterKey) + markKeys) {
             val visibility = if (k in shown) VISIBLE else GONE
             if (k.visibility != visibility) { if (visibility == GONE) k.isPressed = false; k.visibility = visibility }
         }
@@ -358,12 +342,22 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
 
     private fun swiftKeyLetters(page: KeyboardPage?) = page != null && page.swiftKey && !page.symbols
 
-    /** What the period holds on [page]: Gboard's three rows on the letters (SwiftKey layout's one row there), and
-     * the ellipsis on the symbol pages (=<'s > holds its own). */
+    /** What the period holds on [page]: on an Arabic letters page only the harakat (تشكيل — they attach to
+     * the previous letter); otherwise Gboard's three rows on the letters (SwiftKey layout's one row there),
+     * and the ellipsis on the symbol pages (=<'s > holds its own). */
     private fun periodHolds(page: KeyboardPage?): List<List<String>> = when {
         page == null || page.symbols -> listOf(LetterFeedback.symbolHolds(periodText(page)[0]))
+        !page.symbols && page.language.layoutCode == "ar" -> listOf(LetterFeedback.ARABIC_DIACRITICS)
         page.swiftKey -> LetterFeedback.swiftKeyPeriodHolds
         else -> LetterFeedback.periodHolds
+    }
+    /** The period key's pre-selected held option: the period itself (or =<'s >); nothing on an Arabic letters
+     * page, whose only holds are harakat, so holding and lifting still types the period. */
+    private fun periodDefault(page: KeyboardPage?): Int = when {
+        page?.symbols != false -> 0
+        page?.language?.layoutCode == "ar" -> -1
+        page.swiftKey == true -> LetterFeedback.SWIFTKEY_PERIOD_DEFAULT
+        else -> LetterFeedback.PERIOD_DEFAULT
     }
 
     private fun cased(c: Char) = if (current?.let { !it.symbols && it.shifted } == true) c.uppercaseChar().toString() else c.toString()
@@ -525,7 +519,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         comma.contentDescription = when (commaLabel) {
             "@" -> context.getString(R.string.keyboard_at)
             "/" -> context.getString(R.string.keyboard_slash)
-            "," -> context.getString(R.string.keyboard_comma)
+            ",", ARABIC_COMMA -> context.getString(R.string.keyboard_comma)
             else -> commaLabel
         }
         val periodLabel = page.periodText

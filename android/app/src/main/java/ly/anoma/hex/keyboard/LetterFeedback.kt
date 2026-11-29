@@ -64,7 +64,11 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         val reverse = !ordered && hold && options.size == 1 && options[0].size > 1 && r.centerX() > host.width * .52
         rows = if (reverse) listOf(options[0].reversed()) else options
         holding = hold; row = 0
-        index = (if (reverse) rows[0].lastIndex - default else default).coerceIn(0, rows[0].lastIndex)
+        index = when {
+            default < 0 -> -1 // nothing pre-selected: lifting types the key itself, not an option
+            reverse -> (rows[0].lastIndex - default).coerceIn(0, rows[0].lastIndex)
+            else -> default.coerceIn(0, rows[0].lastIndex)
+        }
         val columns = rows.maxOf { it.size }
         val edge = dp(4)
         cell = if (hold) minOf(key.width.coerceIn(dp(28), dp(38)), (host.width - 2 * (edge + pad)) / columns) else key.width + dp(6)
@@ -150,7 +154,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                 // و/ؤ, ي/ى/ئ, ة/ه, ك/گ and the standalone hamza's own forms. Arabic diacritics are handled
                 // on the phone's full Arabic keyboard; Hex's holds keep the common letter forms.
                 "ar" -> when (lower) {
-                    'ا' -> "اأإآٱ"; 'أ' -> "أإآا"; 'إ' -> "إأآا"; 'آ' -> "آأإا"
+                    'ا' -> "اأإآٱء"; 'أ' -> "أإآا"; 'إ' -> "إأآا"; 'آ' -> "آأإا"
                     'و' -> "وؤۆۏ"; 'ي' -> "يىئ"; 'ى' -> "ىي"; 'ئ' -> "ئيى"
                     'ه' -> "هة"; 'ة' -> "ةه"; 'ك' -> "كگ"; 'ء' -> "ءأإآ"
                     else -> null
@@ -158,7 +162,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                 // SwiftKey Arabic layout: same letter forms as Gboard Arabic, plus Arabic diacritics (تشكيل)
                 // on letters that commonly take them. The diacritics key on the bottom row offers all harakat.
                 "ar-swiftkey" -> when (lower) {
-                    'ا' -> "اأإآٱَُِّْ"; 'أ' -> "أإآاَُِّْ"; 'إ' -> "إأآاَُِّْ"; 'آ' -> "آأإاَُِّْ"
+                    'ا' -> "اأإآٱءَُِّْ"; 'أ' -> "أإآاَُِّْ"; 'إ' -> "إأآاَُِّْ"; 'آ' -> "آأإاَُِّْ"
                     'ب' -> "بَُِّْ"; 'ت' -> "تَُِّْ"; 'ث' -> "ثَُِّْ"; 'ج' -> "جَُِّْ"; 'ح' -> "حَُِّْ"; 'خ' -> "خَُِّْ"
                     'د' -> "دَُِّْ"; 'ذ' -> "ذَُِّْ"; 'ر' -> "رَُِّْ"; 'ز' -> "زَُِّْ"; 'س' -> "سَُِّْ"; 'ش' -> "شَُِّْ"
                     'ص' -> "صَُِّْ"; 'ض' -> "ضَُِّْ"; 'ط' -> "طَُِّْ"; 'ظ' -> "ظَُِّْ"; 'ع' -> "عَُِّْ"; 'غ' -> "غَُِّْ"

@@ -32,6 +32,9 @@ internal enum class FieldKind(val mark: String) {
     }
 }
 
+/** Arabic's comma (فاصلة), U+060C. */
+const val ARABIC_COMMA = "،"
+
 /** What the keys show: one page of one layout, with shift, the enter key and the field's kind. */
 internal data class KeyboardPage(
     val language: Spoken,
@@ -78,8 +81,10 @@ internal data class KeyboardPage(
     val bottomMarks: String get() = if (swiftKey && symbols && more && !isSwiftKeyArabic) KeyboardLetters.SWIFTKEY_BOTTOM else ""
 
     /** What the bottom row's comma key types: the field's own mark on the letters (Gboard's @ in an email
-     * field and / in a URL), a comma on ?123, and =<'s <, which that page's seven-key row leaves out. */
+     * field and / in a URL), a comma on ?123, and =<'s <, which that page's seven-key row leaves out. On an
+     * Arabic letters page the comma is Arabic's فاصلة «،»; every other language types Latin «,». */
     val commaText: String get() = when {
+        !symbols && language.layoutCode == "ar" -> if (kind == FieldKind.Text) ARABIC_COMMA else kind.mark
         !symbols -> kind.mark
         swiftKey -> ","
         more -> "<"

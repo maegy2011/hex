@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -396,12 +397,19 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Card {
                             // A person's own GGUF speech model (an on-device qwen3_asr, e.g. for Egyptian Arabic), added
                             // with "Add model file…" and used for Arabic dictation in place of Hex's downloads.
-                            val customModels = remember(revision) { CustomModels.list(context) }
-                            val selectedCustom = remember(revision) { CustomModels.selected(context) }
+                            // Removing a file doesn't touch SharedPreferences when it wasn't selected, so its own counter.
+                            var customRevision by remember { mutableIntStateOf(0) }
+                            val customModels = remember(revision, customRevision) { CustomModels.list(context) }
+                            val selectedCustom = remember(revision, customRevision) { CustomModels.selected(context) }
                             var modelNote by remember { mutableStateOf<String?>(null) }
+                            // Which model's delete is being confirmed (its id), inline as Delete what Hex learned does.
+                            var deleting by remember { mutableStateOf<String?>(null) }
+                            fun forgetModel(id: String) {
+                                CustomModels.remove(context, id); deleting = null; customRevision++
+                            }
                             val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                                 if (uri != null) when (val result = CustomModels.importModel(context, uri)) {
-                                    is Imported.Ok -> CustomModels.select(context, result.model.id)
+                                    is Imported.Ok -> { CustomModels.select(context, result.model.id); customRevision++ }
                                     is Imported.Refused -> modelNote = result.reason
                                 }
                             }
@@ -410,18 +418,42 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (selectedCustom == null) {
                                 Entry(stringResource(R.string.custom_model_in_use), note = stringResource(R.string.custom_model_none_detail))
                             } else {
-                                Entry(stringResource(R.string.custom_model_in_use),
-                                    note = stringResource(R.string.custom_model_in_use_detail),
-                                    value = selectedCustom.name + " · " + selectedCustom.megabytes + " MB",
-                                    action = { CustomModels.useBuiltIn(context) })
+                                val m = selectedCustom
+                                ModelRow(
+                                    title = stringResource(R.string.custom_model_in_use),
+                                    // Says plainly which model speech-to-text runs on now, before tapping back to Hex's own.
+                                    note = stringResource(R.string.custom_model_in_use_note, m.name),
+                                    value = m.name + " · " + m.megabytes + " MB",
+                                    onSelect = { CustomModels.useBuiltIn(context) },
+                                    deleteLabel = stringResource(R.string.custom_model_delete),
+                                    onDelete = { deleting = m.id },
+                                )
                             }
                             Rule(); Entry(stringResource(R.string.custom_model_add), value = "＋",
                                 action = { pick.launch(arrayOf("*/*", "application/octet-stream")) })
                             customModels.forEach { m ->
                                 if (m.id != selectedCustom?.id) {
                                     Rule()
-                                    Entry(m.name + " · " + m.family, note = m.languages.joinToString(",") + " · " + m.megabytes + " MB",
-                                        value = "✓", action = { CustomModels.select(context, m.id) })
+                                    ModelRow(
+                                        title = m.name + " · " + m.family,
+                                        note = m.languages.joinToString(",") + " · " + m.megabytes + " MB",
+                                        value = "✓",
+                                        onSelect = { CustomModels.select(context, m.id) },
+                                        deleteLabel = stringResource(R.string.custom_model_delete),
+                                        onDelete = { deleting = m.id },
+                                    )
+                                }
+                            }
+                            // Inline delete confirmation: removes Hex's own copy only; the file the person picked is never touched.
+                            deleting?.let { id ->
+                                val name = customModels.firstOrNull { it.id == id }?.name ?: id
+                                Rule()
+                                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Label(stringResource(R.string.custom_model_delete_confirm, name), size = 14, lines = 3,
+                                        mod = Modifier.weight(1f))
+                                    Action(stringResource(R.string.custom_model_delete_cancel)) { deleting = null }
+                                    Action(stringResource(R.string.custom_model_delete_action)) { forgetModel(id) }
                                 }
                             }
                             modelNote?.let { note ->
@@ -861,6 +893,16 @@ private fun reflow(lines: List<String>) = buildString {
     Column(Modifier.weight(1f)) {
         Label(title, weight = FontWeight.Medium, lines = titleLines)
         if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
+    }
+}
+/** A custom-model row: tap selects; a trailing ✕ asks to delete (Hex's own copy only). */
+@Composable internal fun ModelRow(title: String, note: String?, value: String, onSelect: () -> Unit,
+                                  deleteLabel: String, onDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Entry(title, note, value, onSelect, noteLines = 3) }
+        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onDelete).padding(horizontal = 12.dp)
+                .semantics { contentDescription = deleteLabel },
+            contentAlignment = Alignment.Center) { Label("✕", weight = FontWeight.Medium, size = 15) }
     }
 }
 @Composable internal fun Entry(title: String, note: String? = null, value: String = "›", action: (() -> Unit)? = null,
