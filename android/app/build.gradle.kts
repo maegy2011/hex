@@ -45,13 +45,13 @@ val prepareSpeechModel by tasks.registering {
     }
 }
 
-// Labs › Dictation sounds plays desktop Hex's own sound sets, read from the repository rather than copied: the
-// dictation sounds of each set only (none of the onboarding sounds), as assets/sounds/<set>/<sound>.wav.
+// Labs › Dictation sounds plays the sound sets kept with the Android project, read rather than copied: the
+// dictation sounds of each set only (none of the onboarding sounds), as sounds/<set>/<sound>.wav.
 val soundAssets = layout.buildDirectory.dir("generated/sounds/assets")
 val prepareDictationSounds by tasks.registering(Sync::class) {
     val sets = listOf("classic", "signature", "click", "soft", "wood", "analog", "thock")
     val sounds = listOf("start", "stop", "done", "cancel", "error")
-    from(rootProject.file("../resources/audio/sounds")) {
+    from(rootProject.file("sounds")) {
         sets.forEach { set -> sounds.forEach { include("$set/$it.wav") } }
     }
     into(soundAssets.map { it.dir("sounds") })
@@ -86,11 +86,11 @@ val requirePreviewKey by tasks.registering {
         }
     }
 }
-// A Hex Preview build's number: android/scripts/preview-release.sh passes the count of dev's commits up to the
-// commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
+// A Hex Preview build's number: android/scripts/preview-release.sh passes the count of mobile-only's commits up to
+// the commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
 val previewBuild = providers.gradleProperty("hexPreviewBuild").orNull?.toInt() ?: 1
 val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
-    ?: "https://raw.githubusercontent.com/anomalyco/hex/android-preview/latest.json"
+    ?: "https://raw.githubusercontent.com/maegy2011/hex/android-preview/latest.json"
 // Send feedback's Bellhop report key (gradle.properties, or -PhexFeedbackKey=…): publishable, it can only send feedback
 // to Hex's inbox, and kept out of the source so it can be rotated. Empty: the build has no Send feedback.
 val feedbackKey = providers.gradleProperty("hexFeedbackKey").orNull?.trim().orEmpty()
@@ -170,7 +170,7 @@ android {
     // The same plain-text Android policy ships in Settings and in the Play listing drafts.
     sourceSets["main"].assets.srcDir(rootProject.file("play/policy"))
     // The Hex words file's shared cases, read by path rather than copied (docs/specs/hex-words.md).
-    sourceSets["test"].resources.srcDir("../../tests/fixtures/hex-words")
+    sourceSets["test"].resources.srcDir("../test-fixtures/hex-words")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

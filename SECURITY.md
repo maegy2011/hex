@@ -1,10 +1,10 @@
 # Security
 
 Report vulnerabilities through
-[GitHub private vulnerability reporting](https://github.com/anomalyco/hex/security/advisories/new).
-Do not include secrets, private transcripts, browsing history, or unredacted Hex
-diagnostic logs in a public issue.
+[GitHub private vulnerability reporting](https://github.com/maegy2011/hex/security/advisories/new).
+Do not include private dictation, audio, vocabulary, credentials, or unredacted diagnostic logs in
+a public issue.
 
-Custom command handlers and npm dependencies execute locally with the user's
-normal permissions. They are supervised for lifecycle and bounded IPC, but they
-are not sandboxed.
+Hex for Android keeps speech, transcripts and learned words on the device. **Send feedback** is
+opt-in and sends only what the person enters plus the pictures they choose; the app paints over
+the on-screen dictation result before taking its own screenshot.

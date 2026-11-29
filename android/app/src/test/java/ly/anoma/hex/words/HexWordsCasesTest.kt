@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 import java.math.BigDecimal
 
-/** The Hex words file's shared cases (tests/fixtures/hex-words, a test resource folder in build.gradle.kts):
+/** The Hex words file's shared cases (android/test-fixtures/hex-words, a test resource folder in build.gradle.kts):
  * every read case, and every merge and write case for a phone, run against Android's reader, merger and writer,
  * plus the writer's output checked against hex-words.schema.json. */
 class HexWordsCasesTest {

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Publishes one Hex Preview build: the preview APK (outside Google Play, ly.anoma.hex.preview) built from one
-# commit of dev on a build Mac, as its own GitHub pre-release with its own tag at that commit, then points the
+# commit of mobile-only on a build Mac, as its own GitHub pre-release with its own tag at that commit, then points the
 # channel (a branch holding only latest.json and README.md) at it. Hex Preview reads that latest.json to update.
 #
 #   android/scripts/preview-release.sh --notes notes.txt [--commit <sha>]          the real channel
 #   android/scripts/preview-release.sh --repo you/fork --channel android-preview-test --commit <sha> --notes notes.txt
 #
-# --commit   what to build (default: origin/dev's head). The real channel takes only commits on dev.
-# --repo     where the release and the channel live (default anomalyco/hex). A test channel is a fork.
+# --commit   what to build (default: origin/mobile-only's head). The real channel takes only mobile-only commits.
+# --repo     where the release and the channel live (default maegy2011/hex). A test channel is a fork.
 # --channel  the channel branch (default android-preview). The APK is built to read this branch's latest.json.
 # --notes    what changed, one short line each: the app shows them above Update, and the release body lists them.
 # --builder  the ferry machine with the Android SDK, NDK and JDK 21 (default anomastudio; android/README.md).
@@ -17,7 +17,7 @@
 #            checked APK, without building again.
 #
 # Build numbers are the count of commits up to the built commit (git rev-list --count), so they only grow along
-# dev; a build whose tag exists, or that isn't newer than the channel's, is refused. Tags are never moved or reused.
+# mobile-only; a build whose tag exists, or that isn't newer than the channel's, is refused. Tags are never moved.
 # Every build is signed with the Hex Preview key: Android refuses an update signed with any other. The key and its
 # keystore.properties stay outside the repository, in ~/.config/hex-android-preview on this Mac and the builder.
 set -euo pipefail
@@ -25,7 +25,7 @@ set -euo pipefail
 retry() { for _ in 1 2 3 4; do "$@" && return 0; sleep 5; done; "$@"; }
 
 
-repo=anomalyco/hex channel=android-preview commit="" notes="" builder=anomastudio dry=no
+repo=maegy2011/hex channel=android-preview commit="" notes="" builder=anomastudio dry=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo=$2; shift 2 ;;
@@ -41,14 +41,14 @@ done
 fingerprint=133568F6F0614FE57BC88DAECA32AFA72C6AB740202629F752FAA033BE35D98E
 root=$(git rev-parse --show-toplevel)
 key=~/.config/hex-android-preview
-real=$([ "$repo" = anomalyco/hex ] && [ "$channel" = android-preview ] && echo yes || echo no)
+real=$([ "$repo" = maegy2011/hex ] && [ "$channel" = android-preview ] && echo yes || echo no)
 
 [ -n "$notes" ] && [ -s "$notes" ] || { echo "--notes <file> with one line per change is required" >&2; exit 2; }
 [ -f "$key/keystore.properties" ] && [ -f "$key/preview.jks" ] || { echo "missing $key (the Hex Preview key)" >&2; exit 1; }
-git -C "$root" fetch -q origin dev
-commit=$(git -C "$root" rev-parse --verify "${commit:-origin/dev}^{commit}")
-if [ "$real" = yes ] && ! git -C "$root" merge-base --is-ancestor "$commit" origin/dev; then
-  echo "$commit is not on dev; the real channel takes only dev's commits" >&2; exit 1
+git -C "$root" fetch -q origin mobile-only
+commit=$(git -C "$root" rev-parse --verify "${commit:-origin/mobile-only}^{commit}")
+if [ "$real" = yes ] && ! git -C "$root" merge-base --is-ancestor "$commit" origin/mobile-only; then
+  echo "$commit is not on mobile-only; the real channel takes only mobile-only commits" >&2; exit 1
 fi
 build=$(git -C "$root" rev-list --count "$commit")
 tag=android-preview-$build
