@@ -128,4 +128,6 @@
     <!-- Hex's settings › Keyboard. -->
     <string name="settings_auto_capitalisation">Auto-capitalisation</string>
     <string name="settings_auto_capitalisation_detail">Capitalises the start of sentences</string>
+    <!-- The Egyptian Arabic panel's own name, drawn on its space bar. -->
+    <string name="keyboard_arabic_layout_name" translatable="false">مصرى</string>
 </resources>

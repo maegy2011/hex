@@ -127,8 +127,8 @@ class SwiftKeyLayoutTest {
     @Test fun arabicEgyptianPanelOrderAndKeys() {
         for (layout in listOf("ar", KeyboardLetters.SWIFTKEY_ARABIC)) {
             val rows = KeyboardLetters.rows(layout)
-            assertEquals(listOf("جحخهعغفقثصضچ", "طكمنتالبئسش", "دظزوةىرؤءذ"), rows)
-            assertEquals(12, rows[0].length); assertEquals(11, rows[1].length); assertEquals(10, rows[2].length)
+            assertEquals(listOf("جحخهعغفقثصضچ", "طكمنتالبئيسش", "دظزوةىرؤءذ"), rows)
+            assertEquals(12, rows[0].length); assertEquals(12, rows[1].length); assertEquals(10, rows[2].length)
         }
         // Every Arabic letter is typable: a key, or held on one; hamza forms held on ا, ي on ئ/ى, لا on ل.
         val rows = KeyboardLetters.rows("ar")

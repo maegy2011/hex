@@ -1102,6 +1102,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val next = ime.preferences.options(ime.nextEnglish)
         // Translation is always from Spanish, also while Automatic listens for it among other languages.
         val label = if (next.translate) context.getString(R.string.keyboard_space_translate, DictationLanguage.Spanish.label)
+            else if (ime.layoutLanguage.layoutCode == "ar") context.getString(R.string.keyboard_arabic_layout_name)
             else ime.pickedLayout?.label ?: next.spoken.label
         spaceKey.contentDescription = context.getString(R.string.keyboard_space)
         spaceKey.longClickLabel = context.getString(R.string.keyboard_space_language_action, next.spoken.label)
