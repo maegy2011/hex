@@ -16,13 +16,14 @@ internal object KeyboardLetters {
         "fr" to listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"),
         "it" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
         "pt" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
-        // Arabic (العربية), Gboard's arrangement read right to left (ض at the top right), stored left to right
-        // as drawn. Rows one and two hold eleven and ten letters; row three holds eight so shift and delete
-        // are a full letter and a half wide. ة is held on ه and ء on ا (LetterFeedback); harakat on any letter.
-        "ar" to listOf("جحخهعغفقثصض", "كمنتالبيسش", "ىورزدذطظ"),
-        // SwiftKey Arabic layout (Labs › Keyboard › SwiftKey layout): the same arrangement as Gboard's Arabic,
-        // with the harakat on every letter and the period key (no dedicated diacritics key).
-        "ar-swiftkey" to listOf("جحخهعغفقثصض", "كمنتالبيسش", "ىورزدذطظ"),
+        // Arabic (العربية), the Egyptian panel, read right to left and stored left to right as drawn.
+        // A digit row (1-0) sits above; then letters ض ص ث ق ف غ ع ه خ ح ج + چ, then ش س ئ ب ل ا ت ن م ك ط,
+        // then ذ ء ؤ ر ى ة و ز ظ د; shift/backspace are a full cell beside row three.
+        // Hamza forms أ إ آ, لا, any letter left off a row and harakat stay reachable by holding (LetterFeedback).
+        "ar" to listOf("جحخهعغفقثصضچ", "طكمنتالبئسش", "دظزوةىرؤءذ"),
+        // SwiftKey Arabic layout (Labs › Keyboard › SwiftKey layout): the same arrangement, harakat on every
+        // letter and on the period key (no dedicated diacritics key).
+        "ar-swiftkey" to listOf("جحخهعغفقثصضچ", "طكمنتالبئسش", "دظزوةىرؤءذ"),
         // ЙЦУКЕН, as iPhone Hex and Gboard draw it: 11, 11 and 9 letters, so shift and delete are one
         // letter wide. ё is held on е and ъ on ь.
         "ru" to listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),

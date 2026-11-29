@@ -122,21 +122,23 @@ class SwiftKeyLayoutTest {
         assertEquals(ARABIC_COMMA, arabic.commaText)
     }
 
-    /** Arabic is Gboard's arrangement read right to left (ض at the top right), stored left to right as drawn:
-     * rows of eleven, ten and eight letters; shift and delete are 1.5 cells, as on English. */
-    @Test fun arabicRowsAreMirroredGboardOrderWithWideSideKeys() {
+    /** The Egyptian Arabic panel, read right to left and stored left to right: a digit row, then ض…ج + چ,
+     * ش س ئ ب ل ا ت ن م ك ط, ذ ء ؤ ر ى ة و ز ظ د; no shift (no case); every Arabic letter is a key or a hold. */
+    @Test fun arabicEgyptianPanelOrderAndKeys() {
         for (layout in listOf("ar", KeyboardLetters.SWIFTKEY_ARABIC)) {
             val rows = KeyboardLetters.rows(layout)
-            assertEquals(listOf("جحخهعغفقثصض", "كمنتالبيسش", "ىورزدذطظ"), rows)
-            assertEquals(11, rows[0].length); assertEquals(10, rows[1].length); assertEquals(8, rows[2].length)
-            assertEquals(1.5f, KeyboardMetrics.sideWidth(page(symbols = false, language = Spoken.Arabic), rows))
+            assertEquals(listOf("جحخهعغفقثصضچ", "طكمنتالبئسش", "دظزوةىرؤءذ"), rows)
+            assertEquals(12, rows[0].length); assertEquals(11, rows[1].length); assertEquals(10, rows[2].length)
         }
-        // Every Arabic letter is typable: a key, or held on one; ة and ء moved to holds (ه/ا), harakat added.
+        // Every Arabic letter is typable: a key, or held on one; hamza forms held on ا, ي on ئ/ى, لا on ل.
         val rows = KeyboardLetters.rows("ar")
         val keys = rows.joinToString("").map { it.toString() }.toSet()
         val held = keys.flatMap { LetterFeedback.holds(it.single(), "ar", null) }.toSet()
         val letters = "ابتثجحخدذرزسشصضطظعغفقكلمنهويةءئؤأإآى"
         assertTrue("every Arabic letter is a key or a hold", letters.all { it.toString() in keys || it.toString() in held })
+        // The picture's small symbol hints are keyed by letter.
+        assertEquals('#', LetterFeedback.arabicSymbol('ش')); assertEquals('=', LetterFeedback.arabicSymbol('س'))
+        assertEquals('\$', LetterFeedback.arabicSymbol('ل')); assertEquals('+', LetterFeedback.arabicSymbol('ة'))
     }
 
     /** The comma key types Arabic's فاصلة «،» on an Arabic letters page, Latin «,» in every other language,

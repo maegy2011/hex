@@ -35,6 +35,12 @@ internal enum class FieldKind(val mark: String) {
 /** Arabic's comma (فاصلة), U+060C. */
 const val ARABIC_COMMA = "،"
 
+/** Arabic-Indic digits ١-٠, shown small on the first letter row (and the number row types Latin digits). */
+const val ARABIC_DIGITS = "١٢٣٤٥٦٧٨٩٠"
+
+/** Arabic's period key's label (types '.'; holds the harakat). */
+const val ARABIC_PERIOD_LABEL = "·"
+
 /** What the keys show: one page of one layout, with shift, the enter key and the field's kind. */
 internal data class KeyboardPage(
     val language: Spoken,
@@ -59,6 +65,8 @@ internal data class KeyboardPage(
 ) {
     /** Whether this page uses SwiftKey's Arabic layout (ar-swiftkey) with a dedicated diacritics key. */
     val isSwiftKeyArabic: Boolean get() = swiftKey && letterLayout == KeyboardLetters.SWIFTKEY_ARABIC
+    /** Arabic letters page (العربية): its own panel, digit row, harakat, فاصلة «،». */
+    val isArabic: Boolean get() = !symbols && language.layoutCode == "ar"
 
     /** Which letters the keys draw and hold: [KeyboardLetters.COMPACT_GERMAN] for German with Compact German layout
      * on, [KeyboardLetters.SWIFTKEY_ARABIC] for SwiftKey Arabic, else the layout's own code. */
@@ -95,10 +103,16 @@ internal data class KeyboardPage(
     val periodText: String get() = if (symbols && more && !swiftKey) ">" else "."
 
     /** The ten digits above the letter rows while the number row shows; ?123 and the pads keep their own. */
-    val digits: String? get() = if (numberRow && !symbols && pad == null) KeyboardLetters.DIGITS else null
+    val digits: String? get() = if (!symbols && pad == null && (numberRow || isArabic)) KeyboardLetters.DIGITS else null
 
     /** Row 1's digit corner hint, or none while the number row already shows the digit. */
-    fun hint(row: Int, index: Int): Char? = if (digits != null) null else KeyboardLetters.digit(row, index)
+    fun hint(row: Int, index: Int): Char? = when {
+        !isArabic && digits != null -> null
+        // Arabic draws its own small Arabic digits (١-٠) on the first letter row even with a number row above.
+        isArabic && row == 0 && index < ARABIC_DIGITS.length -> ARABIC_DIGITS[index]
+        isArabic -> null
+        else -> KeyboardLetters.digit(row, index)
+    }
 }
 
 /** Sizes in dp, measured from Gboard on a Pixel 8 emulator (API 36, 411 dp wide, default
@@ -173,5 +187,10 @@ internal object KeyboardMetrics {
     fun columns(lines: List<String>) = maxOf(lines[0].length, lines[1].length)
     /** Shift and delete (or the symbol pages' switch) beside row 3's keys, in that row's cells. */
     fun sideWidth(page: KeyboardPage, lines: List<String>): Float =
-        if (page.symbols) 1.5f else (columns(lines) - lines[2].length) / 2f
+        when {
+            page.symbols -> 1.5f
+            // Arabic has no shift key; backspace alone beside row three is a full cell (the Egyptian panel).
+            page.isArabic -> 1f
+            else -> (columns(lines) - lines[2].length) / 2f
+        }
 }

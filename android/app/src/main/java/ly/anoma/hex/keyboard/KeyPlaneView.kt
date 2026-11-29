@@ -108,6 +108,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private val spaceKey: KeyCap
     private var deleteKey: KeyCap? = null
     private val comma: KeyCap
+    /** The Arabic panel's standalone microphone key: a press starts dictation. */
+    private val micKey: KeyCap
     private val emojiKey: KeyCap
     private val period: KeyCap
     // SwiftKey layout's {&= page: four marks between space and enter, gone on every other page.
@@ -207,10 +209,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // is attached only while that page shows (showPage).
         typesOnLift(comma, preview = { null },
             holds = { if (current?.more == true && current?.swiftKey == false) listOf(LetterFeedback.symbolHolds('<')) else emptyList() },
-            // SwiftKey layout: held on the letters, the comma dictates as the Hex key held does.
-            talks = { current?.let { it.swiftKey && !it.symbols } == true },
+            // SwiftKey layout: held on the letters, the comma dictates as the Hex key held does (Arabic has its own mic).
+            talks = { current?.let { it.swiftKey && !it.symbols && !it.isArabic } == true },
             type = { option -> if (option != null) ime.engine.type(option) else comma.performClick() })
         bottomSlides[comma] = { ime.engine.type(commaText(current)) }
+        // Arabic panel: a standalone microphone key starts dictation; it types nothing.
+        micKey = caps.icon(R.drawable.ic_mic, context.getString(R.string.keyboard_hex), caps.key, { ime.beginSpeech(); Unit })
+        micKey.textEntry = false
         // Emoji on the letters; on the symbol pages Gboard's 1234 key, which opens its number pad.
         emojiKey = caps.icon(R.drawable.ic_emoji, context.getString(R.string.keyboard_emoji), caps.key,
             { if (current?.symbols == true) ime.engine.pad(Pad.Symbols) else host.openEmoji() })
@@ -320,9 +325,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val marks = page.bottomMarks
         val mode = KeyboardMetrics.MODE; val enter = KeyboardMetrics.ENTER
         val keys: List<Pair<KeyCap, Float>> = when {
+            // The Egyptian Arabic panel: ؟٣٢١ · emoji · mic · ، · space(العربية) · · · ✓
+            page.isArabic -> listOf(modeKey to mode, emojiKey to KeyboardMetrics.EMOJI, micKey to 1f, comma to KeyboardMetrics.COMMA,
+                spaceKey to KeyboardMetrics.SPACE - 1.5f, period to KeyboardMetrics.PERIOD, enterKey to enter)
             !page.swiftKey -> gboardBottom()
-            page.isSwiftKeyArabic && !page.symbols -> listOf(modeKey to mode, comma to KeyboardMetrics.COMMA,
-                spaceKey to KeyboardMetrics.SPACE + 1f, period to KeyboardMetrics.PERIOD, enterKey to enter)
             marks.isNotEmpty() -> listOf(modeKey to mode, spaceKey to 10f - mode - enter - marks.length) +
                 markKeys.take(marks.length).map { it to 1f } + (enterKey to enter)
             page.symbols -> listOf(modeKey to mode, comma to KeyboardMetrics.COMMA, spaceKey to KeyboardMetrics.SPACE + KeyboardMetrics.EMOJI,
@@ -331,7 +337,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter)
         }
         val shown = keys.mapTo(HashSet()) { it.first }
-        for (k in listOf(modeKey, comma, emojiKey, spaceKey, period, enterKey) + markKeys) {
+        for (k in listOf(modeKey, comma, emojiKey, micKey, spaceKey, period, enterKey) + markKeys) {
             val visibility = if (k in shown) VISIBLE else GONE
             if (k.visibility != visibility) { if (visibility == GONE) k.isPressed = false; k.visibility = visibility }
         }
@@ -347,7 +353,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
      * and the ellipsis on the symbol pages (=<'s > holds its own). */
     private fun periodHolds(page: KeyboardPage?): List<List<String>> = when {
         page == null || page.symbols -> listOf(LetterFeedback.symbolHolds(periodText(page)[0]))
-        !page.symbols && page.language.layoutCode == "ar" -> listOf(LetterFeedback.ARABIC_DIACRITICS)
+        page.isArabic -> listOf(LetterFeedback.ARABIC_DIACRITICS)
         page.swiftKey -> LetterFeedback.swiftKeyPeriodHolds
         else -> LetterFeedback.periodHolds
     }
@@ -355,7 +361,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
      * page, whose only holds are harakat, so holding and lifting still types the period. */
     private fun periodDefault(page: KeyboardPage?): Int = when {
         page?.symbols != false -> 0
-        page?.language?.layoutCode == "ar" -> -1
+        page?.isArabic == true -> -1
         page.swiftKey == true -> LetterFeedback.SWIFTKEY_PERIOD_DEFAULT
         else -> LetterFeedback.PERIOD_DEFAULT
     }
@@ -405,6 +411,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val swift = !symbols && page.swiftKey
         val lines = page.lines
         val columns = KeyboardMetrics.columns(lines).toFloat()
+        // Arabic has no letter case: no shift key; backspace alone beside the last row, one cell (the picture).
+        val arabic = page.isArabic
         val side = KeyboardMetrics.sideWidth(page, lines)
         // Labs › Keyboard › Number row: the digits above the letters, in a row of their own.
         page.digits?.let { addDigitRow(it, columns) }
@@ -414,10 +422,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             val top = if (index == 0 && page.digits == null) reach else 0
             val row = KeyRowLayout(context, columns, this.side, gap, band.top + top, band.under)
             rows.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, band.pitch + top))
-            // Rows 1 and 2 centre their letters; row 3's share what shift and delete leave.
+            // Rows 1 and 2 centre their letters; row 3's share what shift and delete leave (nothing on Arabic).
             var at = if (index < 2) (columns - line.length) / 2f else 0f
-            val width = if (index < 2) 1f else (columns - 2 * side) / line.length
-            if (index == 2) {
+            val width = if (index < 2) 1f else (columns - (if (arabic) side else 2 * side)) / line.length
+            if (index == 2 && !arabic) {
                 // Gboard labels the page switch =< going out and ?123 coming back.
                 // SwiftKey layout's are {&= and 123.
                 val switch = if (symbols) caps.cap(context.getString(when {
@@ -467,6 +475,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 // symbol of its own (AZERTY a and z keep @ and *); rows 2 and 3 always keep Gboard's,
                 // wherever a layout draws their letters. A local currency takes $'s place on d.
                 val symbol = when {
+                    page.isArabic -> LetterFeedback.arabicSymbol(c)
                     swift -> LetterFeedback.swiftKeySymbol(c, topRow = index == 0, currency = currency)
                     letterHolds -> LetterFeedback.letterSymbol(c, topRow = index == 0, currency = currency)
                     else -> null
@@ -505,7 +514,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         (emojiKey.face.getChildAt(0)).visibility = if (symbols) GONE else VISIBLE
         (emojiKey.face.getChildAt(1)).visibility = if (symbols) VISIBLE else GONE
         emojiKey.contentDescription = context.getString(if (symbols) R.string.keyboard_pad else R.string.keyboard_emoji)
-        modeKey.label?.text = context.getString(if (symbols) R.string.keyboard_letters_label else R.string.keyboard_numbers_label)
+        // Arabic panel: «؟٣٢١» switches to symbols, as the picture labels it.
+        val modeLabel = when {
+            symbols -> context.getString(R.string.keyboard_letters_label)
+            page.isArabic -> "؟٣٢١"
+            else -> context.getString(R.string.keyboard_numbers_label)
+        }
+        modeKey.label?.text = modeLabel
         modeKey.contentDescription = context.getString(if (symbols) R.string.keyboard_letters else R.string.keyboard_numbers)
         val commaLabel = page.commaText
         comma.label?.text = commaLabel
@@ -515,7 +530,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         comma.setOnLongClickListener(if (commaHeld) commaHolds else null)
         comma.isLongClickable = commaHeld
         // SwiftKey layout: a microphone in the comma's corner says its hold dictates, as SwiftKey's does.
-        comma.hintIcon(if (swiftKeyLetters(page)) R.drawable.ic_mic else null)
+        comma.hintIcon(if (swiftKeyLetters(page) && !page.isArabic) R.drawable.ic_mic else null)
         comma.contentDescription = when (commaLabel) {
             "@" -> context.getString(R.string.keyboard_at)
             "/" -> context.getString(R.string.keyboard_slash)
@@ -523,13 +538,16 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             else -> commaLabel
         }
         val periodLabel = page.periodText
-        period.label?.text = periodLabel
-        period.contentDescription = if (periodLabel == ".") context.getString(R.string.keyboard_period) else periodLabel
+        // Arabic panel labels the period key «·»; it still types «.» and holds the harakat.
+        period.label?.text = if (page.isArabic) ARABIC_PERIOD_LABEL else periodLabel
+        period.contentDescription = context.getString(R.string.keyboard_period)
         // An app's own label, else Gboard's symbol for the editor's action.
         val label = page.enter.label
-        enterKey.label?.text = label.orEmpty(); enterKey.requestLayout()
+        // Arabic panel: the enter key shows a check mark (✓); the field's own action still runs.
+        val enterLabel = label ?: if (page.isArabic) "✓" else null
+        enterKey.label?.text = enterLabel.orEmpty(); enterKey.requestLayout()
         enterIcon.setImageResource(actionIcon(page.enter.action))
-        enterIcon.visibility = if (label == null) View.VISIBLE else View.GONE
+        enterIcon.visibility = if (enterLabel == null) View.VISIBLE else View.GONE
         actionColors(enterKey, page)
         enterKey.contentDescription = label ?: actionLabel(page.enter.action) ?: context.getString(R.string.keyboard_return)
     }

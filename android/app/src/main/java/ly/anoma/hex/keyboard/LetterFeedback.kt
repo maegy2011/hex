@@ -187,6 +187,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                   topRow: Boolean = false, currency: Char? = null, swiftKey: Boolean = false): List<String> {
             val accents = options(c, language)
             val symbol = when {
+                language == "ar" || language == "ar-swiftkey" -> arabicSymbol(c)
                 swiftKey -> swiftKeySymbol(c, topRow, currency)
                 symbolsOnLetters -> letterSymbol(c, topRow, currency)
                 else -> null
@@ -194,6 +195,14 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             val first = digit?.toString() ?: symbol?.toString()
             return if (first == null) accents else listOf(first) + accents
         }
+
+        // The Egyptian Arabic panel's small symbol hints, keyed by letter: # = ( ) $ on row three and
+        // - ; * " / + on row four. (Placement read from the layout order; verify on device.)
+        private val arabicSymbols = mapOf(
+            'ش' to '#', 'س' to '=', 'ئ' to '(', 'ب' to ')', 'ل' to '$',
+            'ذ' to '-', 'ء' to ';', 'ؤ' to '*', 'ر' to '"', 'ى' to '/', 'ة' to '+', 'و' to '+', 'ز' to '+', 'ظ' to '+', 'د' to '+',
+        )
+        fun arabicSymbol(c: Char): Char? = arabicSymbols[c.lowercaseChar()]
 
         // Gboard's symbols on the second and third letter rows, the same the ?123 page draws there, keyed
         // by letter so every layout keeps them wherever it draws that letter. A row-1 letter with none of
