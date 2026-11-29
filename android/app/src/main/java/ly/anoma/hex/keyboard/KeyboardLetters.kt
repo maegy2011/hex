@@ -20,10 +20,10 @@ internal object KeyboardLetters {
         // A digit row (1-0) sits above; then letters ض ص ث ق ف غ ع ه خ ح ج + چ, then ش س ئ ب ل ا ت ن م ك ط,
         // then ذ ء ؤ ر ى ة و ز ظ د; shift/backspace are a full cell beside row three.
         // Hamza forms أ إ آ, لا, any letter left off a row and harakat stay reachable by holding (LetterFeedback).
-        "ar" to listOf("جحخهعغفقثصضچ", "طكمنتالبئيسش", "دظزوةىرؤءذ"),
+        "ar" to listOf("ضصثقفغعهخحجچ", "شسئيبلاتنمكط", "ذءؤرىةوزظد"),
         // SwiftKey Arabic layout (Labs › Keyboard › SwiftKey layout): the same arrangement, harakat on every
         // letter and on the period key (no dedicated diacritics key).
-        "ar-swiftkey" to listOf("جحخهعغفقثصضچ", "طكمنتالبئيسش", "دظزوةىرؤءذ"),
+        "ar-swiftkey" to listOf("ضصثقفغعهخحجچ", "شسئيبلاتنمكط", "ذءؤرىةوزظد"),
         // ЙЦУКЕН, as iPhone Hex and Gboard draw it: 11, 11 and 9 letters, so shift and delete are one
         // letter wide. ё is held on е and ъ on ь.
         "ru" to listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),

@@ -127,7 +127,7 @@ class SwiftKeyLayoutTest {
     @Test fun arabicEgyptianPanelOrderAndKeys() {
         for (layout in listOf("ar", KeyboardLetters.SWIFTKEY_ARABIC)) {
             val rows = KeyboardLetters.rows(layout)
-            assertEquals(listOf("جحخهعغفقثصضچ", "طكمنتالبئيسش", "دظزوةىرؤءذ"), rows)
+            assertEquals(listOf("ضصثقفغعهخحجچ", "شسئيبلاتنمكط", "ذءؤرىةوزظد"), rows)
             assertEquals(12, rows[0].length); assertEquals(12, rows[1].length); assertEquals(10, rows[2].length)
         }
         // Every Arabic letter is typable: a key, or held on one; hamza forms held on ا, ي on ئ/ى, لا on ل.
@@ -139,6 +139,11 @@ class SwiftKeyLayoutTest {
         // The picture's small symbol hints are keyed by letter.
         assertEquals('#', LetterFeedback.arabicSymbol('ش')); assertEquals('=', LetterFeedback.arabicSymbol('س'))
         assertEquals('\$', LetterFeedback.arabicSymbol('ل')); assertEquals('+', LetterFeedback.arabicSymbol('ة'))
+        // The panel is NOT mirrored: letters are drawn in the order the Egyptian keyboard shows them.
+        assertTrue(KeyboardLetters.rows("ar")[0].startsWith("ضصث"))
+        assertTrue(LetterFeedback.arabicSymbolHolds('?').contains("؟"))
+        assertTrue(LetterFeedback.arabicSymbolHolds(';').contains("؛"))
+        assertTrue(LetterFeedback.arabicSymbolHolds(',').contains("،"))
     }
 
     /** The comma key types Arabic's فاصلة «،» on an Arabic letters page, Latin «,» in every other language,

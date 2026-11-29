@@ -252,6 +252,12 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             val held = if (currency != null && c == currency) "\$" + symbols.getValue('$') else symbols[c].orEmpty()
             return held.filter { it != currency }.map { it.toString() }
         }
+        /** Arabic punctuation on the symbol pages: the Arabic forms of the marks that are drawn Latin ( Arabic
+         * question mark ؟ on ? and semicolon ؛ on ;, plus Arabic comma on ,), never mirrored by the panel's direction. */
+        fun arabicSymbolHolds(c: Char, currency: Char? = null): List<String> {
+            val arabic = mapOf('?' to "؟", ';' to "؛", ',' to "،")
+            return listOfNotNull(arabic[c]) + symbolHolds(c, currency)
+        }
 
         /** The period key's held punctuation on the letters page, as Gboard's three rows (nearest the key
          * first), with the comma under the finger. */

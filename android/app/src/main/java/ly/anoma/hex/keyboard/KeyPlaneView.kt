@@ -481,8 +481,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                     else -> null
                 }
                 k.hint(digit?.toString() ?: symbol?.toString())
-                fun holds() = if (symbols) LetterFeedback.symbolHolds(c, currency)
-                    else LetterFeedback.holds(cased(c).single(), page.letterLayout, digit, letterHolds,
+                fun holds() = if (symbols) {
+                    if (page.language.layoutCode == "ar") LetterFeedback.arabicSymbolHolds(c, currency)
+                    else LetterFeedback.symbolHolds(c, currency)
+                } else LetterFeedback.holds(cased(c).single(), page.letterLayout, digit, letterHolds,
                         topRow = index == 0, currency = currency, swiftKey = swift)
                 if (holds().isNotEmpty()) {
                     k.setOnLongClickListener { host.openAccents(holds(), it); true }
@@ -562,7 +564,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             val text = c.toString()
             val k = caps.cap(text, text) { ime.engine.type(text) }
             row.add(k, position * width, width)
-            fun holds() = LetterFeedback.symbolHolds(c)
+            fun holds() = if (current?.language?.layoutCode == "ar") LetterFeedback.arabicSymbolHolds(c)
+                else LetterFeedback.symbolHolds(c)
             if (holds().isNotEmpty()) {
                 k.setOnLongClickListener { host.openAccents(holds(), it); true }
                 k.longClickLabel = context.getString(R.string.keyboard_more_characters)
